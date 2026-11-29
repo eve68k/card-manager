@@ -29,7 +29,15 @@ export type Avatar = { body: ArrayBuffer; contentType: string };
 export type AvatarResult =
   | { kind: "found"; avatar: Avatar }
   | { kind: "missing" }
-  | { kind: "error" };
+  | { kind: "error"; reason: string };
+
+function httpError(res: Response, url: string | URL): { kind: "error"; reason: string } {
+  return { kind: "error", reason: `HTTP ${res.status} from ${new URL(url).host}` };
+}
+
+function thrownError(error: unknown): { kind: "error"; reason: string } {
+  return { kind: "error", reason: error instanceof Error ? error.name : "unknown error" };
+}
 
 /**
  * 画像の取得元 URL を返す。GitHub と Bluesky は公式の手段で取れるので、
@@ -39,7 +47,7 @@ export async function resolveAvatarSource(
   service: AvatarService,
   handle: string,
   fetcher: typeof fetch,
-): Promise<{ kind: "url"; url: string } | { kind: "missing" } | { kind: "error" }> {
+): Promise<{ kind: "url"; url: string } | { kind: "missing" } | { kind: "error"; reason: string }> {
   switch (service) {
     case "github":
       return {
@@ -64,15 +72,15 @@ async function resolveBlueskyAvatar(handle: string, fetcher: typeof fetch) {
     const res = await fetcher(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     // 存在しないハンドルには 400 が返る
     if (res.status === 400 || res.status === 404) return { kind: "missing" } as const;
-    if (!res.ok) return { kind: "error" } as const;
+    if (!res.ok) return httpError(res, url);
     const profile: unknown = await res.json();
     const avatar = (profile as { avatar?: unknown } | null)?.avatar;
     if (typeof avatar !== "string" || !avatar.startsWith("https://")) {
       return { kind: "missing" } as const;
     }
     return { kind: "url", url: avatar } as const;
-  } catch {
-    return { kind: "error" } as const;
+  } catch (error) {
+    return thrownError(error);
   }
 }
 
@@ -89,7 +97,7 @@ export async function fetchAvatar(
   try {
     const res = await fetcher(source.url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (res.status === 404) return { kind: "missing" };
-    if (!res.ok) return { kind: "error" };
+    if (!res.ok) return httpError(res, source.url);
 
     const contentType = res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
     if (!ALLOWED_IMAGE_TYPES.includes(contentType)) return { kind: "missing" };
@@ -97,8 +105,8 @@ export async function fetchAvatar(
     const body = await res.arrayBuffer();
     if (body.byteLength === 0 || body.byteLength > MAX_IMAGE_BYTES) return { kind: "missing" };
     return { kind: "found", avatar: { body, contentType } };
-  } catch {
-    return { kind: "error" };
+  } catch (error) {
+    return thrownError(error);
   }
 }
 
@@ -126,14 +134,16 @@ export async function getAvatar(
   service: string,
   handle: string,
   fetcher: typeof fetch = fetch,
-): Promise<Avatar | null> {
-  if (!hasAvatar(service) || handle === "") return null;
+): Promise<AvatarResult> {
+  if (!hasAvatar(service) || handle === "") return { kind: "missing" };
 
   const key = avatarCacheKey(service, handle);
   const cached = await cache.getWithMetadata(key, "arrayBuffer");
   if (cached.value !== null && cached.metadata) {
     const { contentType } = cached.metadata;
-    return contentType === null ? null : { body: cached.value, contentType };
+    return contentType === null
+      ? { kind: "missing" }
+      : { kind: "found", avatar: { body: cached.value, contentType } };
   }
 
   const result = await fetchAvatar(service, handle, fetcher);
@@ -142,7 +152,6 @@ export async function getAvatar(
       expirationTtl: FOUND_TTL_SECONDS,
       metadata: { contentType: result.avatar.contentType },
     });
-    return result.avatar;
   }
   if (result.kind === "missing") {
     await cache.put(key, new ArrayBuffer(0), {
@@ -150,5 +159,5 @@ export async function getAvatar(
       metadata: { contentType: null },
     });
   }
-  return null;
+  return result;
 }

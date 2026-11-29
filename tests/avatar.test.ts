@@ -115,11 +115,17 @@ describe("fetchAvatar", () => {
     const failing = vi.fn<typeof fetch>(async () => {
       throw new TypeError("network error");
     });
-    expect(await fetchAvatar("x", "example", failing)).toEqual({ kind: "error" });
+    expect(await fetchAvatar("x", "example", failing)).toEqual({
+      kind: "error",
+      reason: "TypeError",
+    });
     const unavailable = routedFetcher({
       "https://unavatar.io/": () => new Response(null, { status: 429 }),
     });
-    expect(await fetchAvatar("x", "example", unavailable)).toEqual({ kind: "error" });
+    expect(await fetchAvatar("x", "example", unavailable)).toEqual({
+      kind: "error",
+      reason: "HTTP 429 from unavatar.io",
+    });
   });
 
   it("対応していないサービスや空のハンドルでは取得しない", async () => {
@@ -138,7 +144,7 @@ describe("getAvatar", () => {
     const first = await getAvatar(cache, "x", "example", fetcher);
     const second = await getAvatar(cache, "x", "example", fetcher);
 
-    expect(first).toEqual({ body: IMAGE, contentType: "image/jpeg" });
+    expect(first).toEqual({ kind: "found", avatar: { body: IMAGE, contentType: "image/jpeg" } });
     expect(second).toEqual(first);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(put.mock.calls[0]?.[2].expirationTtl).toBe(FOUND_TTL_SECONDS);
@@ -150,8 +156,8 @@ describe("getAvatar", () => {
       "https://unavatar.io/": () => new Response(null, { status: 404 }),
     });
 
-    expect(await getAvatar(cache, "x", "nobody", fetcher)).toBeNull();
-    expect(await getAvatar(cache, "x", "nobody", fetcher)).toBeNull();
+    expect(await getAvatar(cache, "x", "nobody", fetcher)).toEqual({ kind: "missing" });
+    expect(await getAvatar(cache, "x", "nobody", fetcher)).toEqual({ kind: "missing" });
 
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(put.mock.calls[0]?.[2].expirationTtl).toBe(MISSING_TTL_SECONDS);
@@ -163,8 +169,8 @@ describe("getAvatar", () => {
       "https://unavatar.io/": () => new Response(null, { status: 503 }),
     });
 
-    expect(await getAvatar(cache, "x", "example", fetcher)).toBeNull();
-    expect(await getAvatar(cache, "x", "example", fetcher)).toBeNull();
+    expect((await getAvatar(cache, "x", "example", fetcher)).kind).toBe("error");
+    expect((await getAvatar(cache, "x", "example", fetcher)).kind).toBe("error");
 
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(put).not.toHaveBeenCalled();
