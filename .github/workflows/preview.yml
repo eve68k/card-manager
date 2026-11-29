@@ -17,6 +17,7 @@ env:
   CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
   PREVIEW_ALIAS: pr-${{ github.event.pull_request.number }}
   PREVIEW_DB: card-manager-pr-${{ github.event.pull_request.number }}
+  PREVIEW_KV: card-manager-pr-${{ github.event.pull_request.number }}
 
 jobs:
   deploy:
@@ -43,18 +44,36 @@ jobs:
             id="$(find_db)"
           fi
           echo "PREVIEW_DB_ID=$id" >> "$GITHUB_ENV"
+      # void deploy が KV を用意するまで、生成された wrangler.json の KV の id は仮の値 "local" のまま
+      - name: Ensure preview KV namespace
+        run: |
+          find_kv() {
+            pnpm exec wrangler kv namespace list | jq -r --arg name "$PREVIEW_KV" '.[] | select(.title == $name) | .id'
+          }
+          id="$(find_kv)"
+          if [ -z "$id" ]; then
+            pnpm exec wrangler kv namespace create "$PREVIEW_KV"
+            id="$(find_kv)"
+          fi
+          if [ -z "$id" ]; then
+            echo "KV namespace $PREVIEW_KV was not found after creation" >&2
+            exit 1
+          fi
+          echo "PREVIEW_KV_ID=$id" >> "$GITHUB_ENV"
       # void deploy は本番への切り替えまで行うため、生成された wrangler.json を書き換えて wrangler でバージョンだけアップロードする
       - name: Write preview config
         run: |
           jq \
             --arg name "$PREVIEW_DB" \
             --arg id "$PREVIEW_DB_ID" \
+            --arg kv_id "$PREVIEW_KV_ID" \
             --arg migrations "$GITHUB_WORKSPACE/db/migrations" \
             'del(.routes)
              | .d1_databases |= map(
                  if .binding == "DB"
                  then .database_name = $name | .database_id = $id | .migrations_dir = $migrations
-                 else . end)' \
+                 else . end)
+             | .kv_namespaces |= map(if .binding == "KV" then .id = $kv_id else . end)' \
             dist/ssr/wrangler.json > dist/ssr/wrangler.preview.json
       # void も wrangler と同じ d1_migrations テーブルで適用済みのマイグレーションを管理している
       - name: Apply migrations
@@ -95,9 +114,15 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
-      # プレビューエイリアスは wrangler から削除できないため、D1 だけを片付ける。エイリアスは Access の内側に残る
+      # プレビューエイリアスは wrangler から削除できないため、D1 と KV だけを片付ける。エイリアスは Access の内側に残る
       - name: Delete preview database
         run: |
           if pnpm exec wrangler d1 list --json | jq -e --arg name "$PREVIEW_DB" 'any(.[]; .name == $name)' > /dev/null; then
             pnpm exec wrangler d1 delete "$PREVIEW_DB" -y
+          fi
+      - name: Delete preview KV namespace
+        run: |
+          id="$(pnpm exec wrangler kv namespace list | jq -r --arg name "$PREVIEW_KV" '.[] | select(.title == $name) | .id')"
+          if [ -n "$id" ]; then
+            pnpm exec wrangler kv namespace delete --namespace-id "$id" -y
           fi

@@ -403,6 +403,20 @@ button.chip {
   color: var(--text-sub);
 }
 
+.social-avatar {
+  margin-right: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--border);
+}
+
+.attribution {
+  margin: 12px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-sub);
+}
+
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
