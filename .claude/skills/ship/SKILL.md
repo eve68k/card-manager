@@ -1,0 +1,66 @@
+---
+name: ship
+description: GitHub の Issue を実装し、検証して PR を出すまでの手順。「#12 をやって」「この Issue を進めて」「Issue から PR を作って」のように Issue 番号や Issue の内容を渡されたときに使う。
+---
+
+# Issue から PR まで
+
+オーナーはスマートフォンから結果だけを見る。途中で確認を求めず最後まで進め、判断が必要な点だけを短く尋ねる。
+
+## 1. Issue を読む
+
+```sh
+gh issue view <番号> --comments
+```
+
+- 受け入れ条件 (何ができれば完了か) を自分の言葉で箇条書きにする
+- 条件があいまいで、実装が大きく変わる分岐がある場合だけ、選択肢を2〜4個に絞って質問する。そうでなければ妥当なほうを選び、PR に書く
+
+## 2. ブランチを切る
+
+Orca の worktree で作業している場合は、すでに専用のブランチにいることがあるので `git status` で確かめる。
+
+```sh
+git fetch origin
+git switch -c <feat|fix|chore|docs|ci>/<内容を表す英語の短い名前> origin/main
+```
+
+## 3. 実装する
+
+- `AGENTS.md` の規約に従う。Void の API は `node_modules/void/docs/` を読んでから使う
+- 振る舞いを変えたら `tests/` にテストを足す (タイトルは日本語)
+- スキーマを変えたら `pnpm exec void db generate` でマイグレーションを作る
+
+## 4. 検証する
+
+```sh
+pnpm exec vp check --fix
+pnpm exec tsc --noEmit -p .
+pnpm exec vp test run
+pnpm exec void db migrate
+```
+
+画面を変えたら `pnpm dev` で起動し、変えたページの HTML が期待どおりかを確かめる。ブラウザツールが使えれば、スマートフォン幅 (390px 程度) で表示して確かめる。確かめられなかったことは PR に「未確認」と書く。
+
+## 5. PR を出す
+
+- コミットメッセージは `feat: 〜する` の形で、本文に Why を書く
+- `git push -u origin <ブランチ名>` してから、`.github/pull_request_template.md` に沿って `gh pr create` する。`Closes #<番号>` を入れる
+
+## 6. プレビューを確かめる
+
+```sh
+gh pr checks <PR番号> --watch
+gh pr view <PR番号> --comments   # プレビューの URL はボットのコメントにある
+```
+
+CI が落ちたら直して push し直す。プレビューは Cloudflare Access の内側にあるため、開けなければ無理に試さず「プレビューは未確認」とする。
+
+## 7. 報告する
+
+スマートフォンで読む前提で、次の内容を数行にまとめる。
+
+- PR の URL とプレビューの URL
+- 何を変えたか (1〜2文)
+- オーナーに見てほしい点 (例: プレビューで開くページと操作)
+- 未確認のこと、判断を委ねたいこと
