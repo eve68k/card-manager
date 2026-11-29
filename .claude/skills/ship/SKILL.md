@@ -22,30 +22,29 @@ Orca の worktree で作業している場合は、すでに専用のブラン�
 
 ```sh
 git fetch origin
-git switch -c <feat|fix|chore|docs|ci>/<内容を表す英語の短い名前> origin/main
+git switch -c <内容を表す英語の短い名前> origin/main
 ```
 
 ## 3. 実装する
 
-- `AGENTS.md` の規約に従う。Void の API は `node_modules/void/docs/` を読んでから使う
-- 振る舞いを変えたら `tests/` にテストを足す (タイトルは日本語)
+- Void の API は `node_modules/void/docs/` を読んでから使う
+- 振る舞いを変えたら `tests/` にテストを足す
 - スキーマを変えたら `pnpm exec void db generate` でマイグレーションを作る
 
 ## 4. 検証する
 
 ```sh
 pnpm exec vp check --fix
-pnpm exec tsc --noEmit -p .
-pnpm exec vp test run
-pnpm exec void db migrate
+pnpm verify
 ```
 
 画面を変えたら `pnpm dev` で起動し、変えたページの HTML が期待どおりかを確かめる。ブラウザツールが使えれば、スマートフォン幅 (390px 程度) で表示して確かめる。確かめられなかったことは PR に「未確認」と書く。
 
 ## 5. PR を出す
 
-- コミットメッセージは `feat: 〜する` の形で、本文に Why を書く
+- コミットメッセージの本文に、変更の理由と採らなかった案を書く
 - `git push -u origin <ブランチ名>` してから、`.github/pull_request_template.md` に沿って `gh pr create` する。`Closes #<番号>` を入れる
+- PR のタイトルは squash merge のコミットメッセージになる。形式は CI (`Pull request title`) が検査する
 
 ## 6. プレビューを確かめる
 

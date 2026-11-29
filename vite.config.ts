@@ -2,10 +2,19 @@ import { defineConfig } from "vite-plus";
 import { voidPlugin } from "void";
 import { voidReact } from "@void/react/plugin";
 
+const REGENERATED_BY_VOID_AND_DRIZZLE = ["void.lock.json", "db/migrations/**"];
+
 export default defineConfig({
   plugins: [voidPlugin(), voidReact({ react: { compiler: true } })],
+  lint: {
+    jsPlugins: ["./lint/plugin.ts"],
+    rules: {
+      "card-manager/no-comments": "error",
+      "card-manager/japanese-test-title": "error",
+      "no-alert": "error",
+    },
+  },
   fmt: {
-    // Void と drizzle-kit が再生成するファイル。整形すると生成のたびに差分が出る
-    ignorePatterns: ["void.lock.json", "db/migrations/**"],
+    ignorePatterns: REGENERATED_BY_VOID_AND_DRIZZLE,
   },
 });

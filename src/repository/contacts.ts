@@ -12,35 +12,12 @@ import {
   or,
   sql,
   type SQL,
-  type SQLWrapper,
 } from "void/db";
-import type { ContactInput, ContactSearch, EventInput } from "./schemas";
-import { normalizeHandle } from "./social";
-import { parseTags } from "./tags";
-
-// D1 はひとつの文で束縛できる値が 100 個までなので、IN 句に渡す ID はこの単位で分けて問い合わせる
-const MAX_BOUND_PARAMS = 90;
-
-function chunk<T>(items: readonly T[], size: number): T[][] {
-  const result: T[][] = [];
-  for (let i = 0; i < items.length; i += size) result.push(items.slice(i, i + size));
-  return result;
-}
-
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
-function contains(column: SQLWrapper, keyword: string): SQL {
-  return sql`${column} LIKE ${`%${escapeLike(keyword)}%`} ESCAPE '\\'`;
-}
-
-async function runBatch(statements: BatchItem<"sqlite">[]): Promise<void> {
-  const [first, ...rest] = statements;
-  if (first) await db.batch([first, ...rest]);
-}
-
-// ---- contacts ----
+import type { ContactInput, ContactSearch } from "../schemas";
+import { normalizeHandle } from "../social";
+import { parseTags } from "../tags";
+import { chunkForInClause, chunkRowsForInsert } from "./chunk";
+import { contains, runBatch } from "./sql";
 
 export type ContactSummary = Awaited<ReturnType<typeof listContacts>>[number];
 
@@ -114,10 +91,7 @@ export async function listContacts(search: ContactSearch) {
 
   const tagsByContact = new Map<number, string[]>();
   const eventsByContact = new Map<number, string[]>();
-  for (const ids of chunk(
-    rows.map((r) => r.id),
-    MAX_BOUND_PARAMS,
-  )) {
+  for (const ids of chunkForInClause(rows.map((r) => r.id))) {
     const [tagRows, eventRows] = await Promise.all([
       db
         .select({ contactId: contactTags.contactId, name: tags.name })
@@ -182,7 +156,7 @@ export async function getContact(id: number) {
 async function ensureTagIds(names: readonly string[]): Promise<number[]> {
   if (names.length === 0) return [];
   const ids: number[] = [];
-  for (const part of chunk(names, MAX_BOUND_PARAMS)) {
+  for (const part of chunkForInClause(names)) {
     await db
       .insert(tags)
       .values(part.map((name) => ({ name })))
@@ -193,11 +167,10 @@ async function ensureTagIds(names: readonly string[]): Promise<number[]> {
   return ids;
 }
 
-/** 存在しないイベント ID が混ざっていると外部キー制約で一括書き込みごと失敗するため、先に絞り込む */
 async function existingEventIds(ids: readonly number[]): Promise<number[]> {
   const unique = [...new Set(ids)];
   const result: number[] = [];
-  for (const part of chunk(unique, MAX_BOUND_PARAMS)) {
+  for (const part of chunkForInClause(unique)) {
     const rows = await db.select({ id: events.id }).from(events).where(inArray(events.id, part));
     result.push(...rows.map((r) => r.id));
   }
@@ -215,17 +188,14 @@ function relationStatements(
     .map((link) => ({ service: link.service, handle: normalizeHandle(link.service, link.handle) }))
     .filter((link) => link.handle !== "");
 
-  // 1 行につき 2 個の値を束縛するので、行数は上限の半分ずつに分ける
-  for (const part of chunk(tagIds, MAX_BOUND_PARAMS / 2)) {
-    statements.push(db.insert(contactTags).values(part.map((tagId) => ({ contactId, tagId }))));
+  for (const rows of chunkRowsForInsert(tagIds.map((tagId) => ({ contactId, tagId })))) {
+    statements.push(db.insert(contactTags).values(rows));
   }
-  for (const part of chunk(eventIds, MAX_BOUND_PARAMS / 2)) {
-    statements.push(
-      db.insert(contactEvents).values(part.map((eventId) => ({ contactId, eventId }))),
-    );
+  for (const rows of chunkRowsForInsert(eventIds.map((eventId) => ({ contactId, eventId })))) {
+    statements.push(db.insert(contactEvents).values(rows));
   }
-  if (links.length > 0) {
-    statements.push(db.insert(socialLinks).values(links.map((link) => ({ contactId, ...link }))));
+  for (const rows of chunkRowsForInsert(links.map((link) => ({ contactId, ...link })))) {
+    statements.push(db.insert(socialLinks).values(rows));
   }
   return statements;
 }
@@ -262,7 +232,6 @@ export async function updateContact(id: number, input: ContactInput): Promise<bo
     .returning({ id: contacts.id });
   if (!updated) return false;
 
-  // 差分更新より全件入れ替えのほうが単純で、1 人あたりの関連は高々数十件なので十分速い
   await runBatch([
     db.delete(contactTags).where(eq(contactTags.contactId, id)),
     db.delete(contactEvents).where(eq(contactEvents.contactId, id)),
@@ -291,46 +260,4 @@ export async function listTags() {
     .innerJoin(contactTags, eq(contactTags.tagId, tags.id))
     .groupBy(tags.id)
     .orderBy(desc(count(contactTags.contactId)), asc(tags.name));
-}
-
-// ---- events ----
-
-export async function listEvents() {
-  return db
-    .select({
-      id: events.id,
-      name: events.name,
-      date: events.date,
-      place: events.place,
-      contactCount: count(contactEvents.contactId),
-    })
-    .from(events)
-    .leftJoin(contactEvents, eq(contactEvents.eventId, events.id))
-    .groupBy(events.id)
-    .orderBy(sql`${events.date} IS NULL`, desc(events.date), desc(events.id));
-}
-
-export async function getEvent(id: number) {
-  const [event] = await db.select().from(events).where(eq(events.id, id));
-  if (!event) return null;
-  return event;
-}
-
-export async function createEvent(input: EventInput): Promise<number> {
-  const [created] = await db.insert(events).values(input).returning({ id: events.id });
-  if (!created) throw new Error("Failed to insert event");
-  return created.id;
-}
-
-export async function updateEvent(id: number, input: EventInput): Promise<boolean> {
-  const [updated] = await db
-    .update(events)
-    .set({ ...input, updatedAt: sql`(datetime('now'))` })
-    .where(eq(events.id, id))
-    .returning({ id: events.id });
-  return updated !== undefined;
-}
-
-export async function deleteEvent(id: number): Promise<void> {
-  await db.delete(events).where(eq(events.id, id));
 }

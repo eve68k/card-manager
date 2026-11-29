@@ -8,12 +8,11 @@ export default function ContactsPage({ contacts, tags, search, event }: Props) {
   const [keyword, setKeyword] = useState(search.q ?? "");
   const filtered = Boolean(search.q || search.tag || search.event);
 
-  const visit = (next: { q?: string; tag?: string; event?: number }) => {
+  const replaceSearch = (next: { q?: string; tag?: string; event?: number }) => {
     const query: Record<string, string> = {};
     if (next.q) query.q = next.q;
     if (next.tag) query.tag = next.tag;
     if (next.event) query.event = String(next.event);
-    // 一文字ごとに履歴が積まれると戻るボタンで検索前に戻れなくなるため置き換える
     void router.visit({ pathname: "/", query }, { replace: true, preserveScroll: true });
   };
 
@@ -24,7 +23,7 @@ export default function ContactsPage({ contacts, tags, search, event }: Props) {
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          visit({ ...search, q: keyword.trim() });
+          replaceSearch({ ...search, q: keyword.trim() });
         }}
       >
         <input
@@ -49,7 +48,7 @@ export default function ContactsPage({ contacts, tags, search, event }: Props) {
               className="chip"
               aria-pressed={search.tag === tag.name}
               onClick={() =>
-                visit({ ...search, tag: search.tag === tag.name ? undefined : tag.name })
+                replaceSearch({ ...search, tag: search.tag === tag.name ? undefined : tag.name })
               }
             >
               #{tag.name} <small>{tag.count}</small>
@@ -69,7 +68,7 @@ export default function ContactsPage({ contacts, tags, search, event }: Props) {
             className="link-button"
             onClick={() => {
               setKeyword("");
-              visit({});
+              replaceSearch({});
             }}
           >
             条件をクリア

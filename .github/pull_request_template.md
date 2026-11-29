@@ -10,7 +10,7 @@
 
 <!-- 実行したチェックと、手で確かめたこと。確かめていないことは「未確認」と書く -->
 
-- [ ] `vp check` / `tsc --noEmit` / `vp test run` / `void db migrate` が通る
+- [ ] `pnpm verify` が通る
 
 ## プレビューで見てほしいところ
 

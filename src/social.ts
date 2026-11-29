@@ -18,10 +18,6 @@ export function isSocialService(value: string): value is SocialService {
   return Object.hasOwn(SOCIAL_SERVICES, value);
 }
 
-/**
- * プロフィール URL や "@name" で貼り付けられても、保存するのはハンドルだけにそろえる。
- * website は URL そのものを保存する。
- */
 export function normalizeHandle(service: SocialService, input: string): string {
   const trimmed = input.trim();
   const { baseUrl } = SOCIAL_SERVICES[service];
@@ -40,7 +36,6 @@ export function normalizeHandle(service: SocialService, input: string): string {
   return trimmed.replace(/^@/, "");
 }
 
-/** javascript: などを href に入れないよう、http(s) 以外は null を返す */
 export function socialUrl(service: string, handle: string): string | null {
   if (!isSocialService(service)) return null;
   const { baseUrl } = SOCIAL_SERVICES[service];
@@ -61,4 +56,12 @@ export function socialLabel(service: string): string {
 export function displayHandle(service: string, handle: string): string {
   if (service === "website") return handle.replace(/^https?:\/\//, "");
   return `@${handle}`;
+}
+
+export function supportedSocialLinks(
+  links: readonly { service: string; handle: string }[],
+): { service: SocialService; handle: string }[] {
+  return links.flatMap(({ service, handle }) =>
+    isSocialService(service) ? [{ service, handle }] : [],
+  );
 }

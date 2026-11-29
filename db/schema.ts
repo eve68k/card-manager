@@ -1,6 +1,10 @@
 import { sql } from "void/db";
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "void/schema-d1";
 
+function calendarDateWithoutTimeZone(name: string) {
+  return text(name);
+}
+
 const timestamps = {
   createdAt: text("created_at")
     .notNull()
@@ -21,8 +25,7 @@ export const contacts = sqliteTable("contacts", {
 export const events = sqliteTable("events", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
-  // 日付だけ扱えれば十分で、タイムゾーン変換による日付ずれを避けたいので YYYY-MM-DD 文字列で持つ
-  date: text("date"),
+  date: calendarDateWithoutTimeZone("date"),
   place: text("place").notNull().default(""),
   ...timestamps,
 });

@@ -1,9 +1,5 @@
 import { useState } from "react";
 
-/**
- * window.confirm はスマートフォンのブラウザによって抑止されることがあるため、
- * 2 回押すと実行されるボタンにしている。
- */
 export function ConfirmDeleteButton({
   label,
   onConfirm,

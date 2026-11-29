@@ -27,7 +27,6 @@ export const actions = {
     if (!(await updateEvent(id, body))) throw new HTTPException(404);
   }),
 
-  // イベントを消しても人物は残し、紐づけだけが外れる
   delete: defineHandler(async (c) => {
     await deleteEvent(eventId(c.req.param() as PageParams<"/events/[id]">));
     return c.redirect("/events");

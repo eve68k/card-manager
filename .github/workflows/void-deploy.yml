@@ -5,7 +5,6 @@ on:
 
 concurrency:
   group: void-cloudflare-deploy-${{ github.repository }}-${{ github.ref }}
-  # デプロイ中に取り消すと D1 マイグレーションだけ適用された状態が残り得るため、後続は待たせる
   cancel-in-progress: false
 
 permissions:
@@ -25,7 +24,6 @@ jobs:
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          # 本番とプレビュー URL は Cloudflare Access で保護しているため、readiness check を Service Token で通す
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: pnpm exec void deploy --platform cloudflare

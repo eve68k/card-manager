@@ -1,0 +1,19 @@
+name: Pull request title
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Node and pnpm pinned in mise.toml
+        uses: jdx/mise-action@v5
+      - name: Check the title that becomes the squash merge commit message
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/check-pull-request-title.ts

@@ -10,6 +10,7 @@
   --danger: #c0262d;
   --radius: 12px;
   --tap: 44px;
+  --input-font-size-without-ios-zoom: 16px;
 
   color-scheme: light dark;
   font:
@@ -67,8 +68,6 @@ a {
 small {
   color: var(--text-sub);
 }
-
-/* ---- layout ---- */
 
 .app {
   max-width: 720px;
@@ -129,17 +128,14 @@ a[data-void-pending] {
   transition: opacity 0.15s 0.1s;
 }
 
-/* ---- controls ---- */
-
 input,
 select,
 textarea {
   width: 100%;
   min-height: var(--tap);
   padding: 8px 12px;
-  /* iOS Safari は 16px 未満の入力欄にフォーカスすると画面を拡大してしまう */
   font: inherit;
-  font-size: 16px;
+  font-size: var(--input-font-size-without-ios-zoom);
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -248,8 +244,6 @@ textarea {
   box-shadow: 0 6px 16px rgb(0 0 0 / 25%);
 }
 
-/* ---- search ---- */
-
 .search {
   display: flex;
   gap: 8px;
@@ -261,8 +255,6 @@ textarea {
   font-size: 0.9rem;
   color: var(--text-sub);
 }
-
-/* ---- chips ---- */
 
 .chips {
   display: flex;
@@ -308,8 +300,6 @@ button.chip {
   color: inherit;
 }
 
-/* ---- cards ---- */
-
 .card-list {
   display: grid;
   gap: 8px;
@@ -353,8 +343,6 @@ button.chip {
   padding: 48px 0;
   text-align: center;
 }
-
-/* ---- detail ---- */
 
 .detail {
   display: grid;
@@ -445,8 +433,6 @@ footer.detail-actions {
 .page-heading h2 {
   margin: 0;
 }
-
-/* ---- forms ---- */
 
 .form {
   display: grid;

@@ -7,8 +7,21 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "types": ["void/env"],
+    "types": ["void/env", "vite/client", "node"],
     "jsx": "react-jsx"
   },
-  "include": ["src", "pages", "routes", "middleware", "crons", "queues", "db", "tests"]
+  "include": [
+    "src",
+    "pages",
+    "routes",
+    "middleware",
+    "crons",
+    "queues",
+    "db",
+    "tests",
+    "lint",
+    "scripts",
+    "vite.config.ts",
+    "void.config.ts"
+  ]
 }
