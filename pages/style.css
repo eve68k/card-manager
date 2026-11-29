@@ -403,6 +403,14 @@ button.chip {
   color: var(--text-sub);
 }
 
+.social-avatar {
+  margin-right: 6px;
+  vertical-align: middle;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--border);
+}
+
 .detail-actions {
   display: flex;
   flex-wrap: wrap;

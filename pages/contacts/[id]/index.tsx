@@ -1,6 +1,7 @@
 import { action, Link } from "@void/react";
 import { routeUrl } from "void/routes";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
+import { SocialAvatar } from "../../../src/components/SocialAvatar";
 import { formatDate } from "../../../src/format";
 import { displayHandle, socialLabel, socialUrl } from "../../../src/social";
 import type { Props } from "./index.server";
@@ -58,6 +59,7 @@ export default function ContactPage({ contact }: Props) {
               return (
                 <li key={index}>
                   <span className="service-label">{socialLabel(link.service)}</span>
+                  <SocialAvatar service={link.service} handle={link.handle} />
                   {url ? (
                     <a href={url} target="_blank" rel="noreferrer noopener">
                       {text}

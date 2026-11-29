@@ -1,0 +1,154 @@
+import type { SocialService } from "./social";
+
+// Facebook は unavatar でも取得できない (403) ため対象外
+export const AVATAR_SERVICES = [
+  "github",
+  "bluesky",
+  "x",
+  "linkedin",
+] as const satisfies readonly SocialService[];
+
+export type AvatarService = (typeof AVATAR_SERVICES)[number];
+
+export function hasAvatar(service: string): service is AvatarService {
+  return (AVATAR_SERVICES as readonly string[]).includes(service);
+}
+
+const AVATAR_SIZE = 96;
+const FETCH_TIMEOUT_MS = 5000;
+const MAX_IMAGE_BYTES = 1024 * 1024;
+// SVG はスクリプトを含められ、自分のオリジンから配信すると XSS になり得るので許可しない
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+
+export const FOUND_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const MISSING_TTL_SECONDS = 24 * 60 * 60;
+
+export type Avatar = { body: ArrayBuffer; contentType: string };
+
+/** missing は「相手側に画像がない」、error は「一時的に取れなかった」。error はキャッシュしない */
+export type AvatarResult =
+  | { kind: "found"; avatar: Avatar }
+  | { kind: "missing" }
+  | { kind: "error" };
+
+/**
+ * 画像の取得元 URL を返す。GitHub と Bluesky は公式の手段で取れるので、
+ * ハンドルを第三者に渡さずに済むよう unavatar は X と LinkedIn だけに使う。
+ */
+export async function resolveAvatarSource(
+  service: AvatarService,
+  handle: string,
+  fetcher: typeof fetch,
+): Promise<{ kind: "url"; url: string } | { kind: "missing" } | { kind: "error" }> {
+  switch (service) {
+    case "github":
+      return {
+        kind: "url",
+        url: `https://github.com/${encodeURIComponent(handle)}.png?size=${AVATAR_SIZE}`,
+      };
+    case "x":
+    case "linkedin":
+      return {
+        kind: "url",
+        url: `https://unavatar.io/${service}/${encodeURIComponent(handle)}?fallback=false`,
+      };
+    case "bluesky":
+      return resolveBlueskyAvatar(handle, fetcher);
+  }
+}
+
+async function resolveBlueskyAvatar(handle: string, fetcher: typeof fetch) {
+  const url = new URL("https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile");
+  url.searchParams.set("actor", handle);
+  try {
+    const res = await fetcher(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    // 存在しないハンドルには 400 が返る
+    if (res.status === 400 || res.status === 404) return { kind: "missing" } as const;
+    if (!res.ok) return { kind: "error" } as const;
+    const profile: unknown = await res.json();
+    const avatar = (profile as { avatar?: unknown } | null)?.avatar;
+    if (typeof avatar !== "string" || !avatar.startsWith("https://")) {
+      return { kind: "missing" } as const;
+    }
+    return { kind: "url", url: avatar } as const;
+  } catch {
+    return { kind: "error" } as const;
+  }
+}
+
+export async function fetchAvatar(
+  service: string,
+  handle: string,
+  fetcher: typeof fetch = fetch,
+): Promise<AvatarResult> {
+  if (!hasAvatar(service) || handle === "") return { kind: "missing" };
+
+  const source = await resolveAvatarSource(service, handle, fetcher);
+  if (source.kind !== "url") return source;
+
+  try {
+    const res = await fetcher(source.url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    if (res.status === 404) return { kind: "missing" };
+    if (!res.ok) return { kind: "error" };
+
+    const contentType = res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (!ALLOWED_IMAGE_TYPES.includes(contentType)) return { kind: "missing" };
+
+    const body = await res.arrayBuffer();
+    if (body.byteLength === 0 || body.byteLength > MAX_IMAGE_BYTES) return { kind: "missing" };
+    return { kind: "found", avatar: { body, contentType } };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+type CacheMetadata = { contentType: string | null };
+
+/** テストでフェイクに差し替えられるよう、KVNamespace のうち使う部分だけを型にしている */
+export type AvatarCache = {
+  getWithMetadata(
+    key: string,
+    type: "arrayBuffer",
+  ): Promise<{ value: ArrayBuffer | null; metadata: CacheMetadata | null }>;
+  put(
+    key: string,
+    value: ArrayBuffer,
+    options: { expirationTtl: number; metadata: CacheMetadata },
+  ): Promise<void>;
+};
+
+export function avatarCacheKey(service: string, handle: string): string {
+  return `avatar:${service}:${handle}`;
+}
+
+export async function getAvatar(
+  cache: AvatarCache,
+  service: string,
+  handle: string,
+  fetcher: typeof fetch = fetch,
+): Promise<Avatar | null> {
+  if (!hasAvatar(service) || handle === "") return null;
+
+  const key = avatarCacheKey(service, handle);
+  const cached = await cache.getWithMetadata(key, "arrayBuffer");
+  if (cached.value !== null && cached.metadata) {
+    const { contentType } = cached.metadata;
+    return contentType === null ? null : { body: cached.value, contentType };
+  }
+
+  const result = await fetchAvatar(service, handle, fetcher);
+  if (result.kind === "found") {
+    await cache.put(key, result.avatar.body, {
+      expirationTtl: FOUND_TTL_SECONDS,
+      metadata: { contentType: result.avatar.contentType },
+    });
+    return result.avatar;
+  }
+  if (result.kind === "missing") {
+    await cache.put(key, new ArrayBuffer(0), {
+      expirationTtl: MISSING_TTL_SECONDS,
+      metadata: { contentType: null },
+    });
+  }
+  return null;
+}
