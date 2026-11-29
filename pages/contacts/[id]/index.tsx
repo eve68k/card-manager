@@ -1,6 +1,7 @@
 import { action, Link } from "@void/react";
 import { routeUrl } from "void/routes";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
+import { usesUnavatar } from "../../../src/avatar";
 import { SocialAvatar } from "../../../src/components/SocialAvatar";
 import { formatDate } from "../../../src/format";
 import { displayHandle, socialLabel, socialUrl } from "../../../src/social";
@@ -71,6 +72,15 @@ export default function ContactPage({ contact }: Props) {
               );
             })}
           </ul>
+          {contact.socialLinks.some((link) => usesUnavatar(link.service)) && (
+            // unavatar の無料プランは表記が必須
+            <p className="attribution">
+              アイコン提供:{" "}
+              <a href="https://unavatar.io" target="_blank" rel="noreferrer noopener">
+                unavatar.io
+              </a>
+            </p>
+          )}
         </section>
       )}
 

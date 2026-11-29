@@ -1,17 +1,28 @@
 import type { SocialService } from "./social";
 
-// Facebook は unavatar でも取得できない (403) ため対象外
-export const AVATAR_SERVICES = [
-  "github",
-  "bluesky",
-  "x",
-  "linkedin",
-] as const satisfies readonly SocialService[];
+/** 公式の手段で取れるため、サーバーで取得して KV にキャッシュするサービス */
+export const AVATAR_SERVICES = ["github", "bluesky"] as const satisfies readonly SocialService[];
 
 export type AvatarService = (typeof AVATAR_SERVICES)[number];
 
 export function hasAvatar(service: string): service is AvatarService {
   return (AVATAR_SERVICES as readonly string[]).includes(service);
+}
+
+/**
+ * ブラウザから unavatar を直接読むサービス。
+ * unavatar の無料枠は IP ごとに数えられ、Workers から取得すると他の Workers と枠を取り合い得るため、サーバーを経由させない。
+ * Facebook は unavatar でも取得できない (403) ため対象外。
+ */
+export const UNAVATAR_SERVICES = ["x", "linkedin"] as const satisfies readonly SocialService[];
+
+export function usesUnavatar(service: string): boolean {
+  return (UNAVATAR_SERVICES as readonly string[]).includes(service);
+}
+
+export function unavatarUrl(service: string, handle: string): string | null {
+  if (!usesUnavatar(service) || handle === "") return null;
+  return `https://unavatar.io/${service}/${encodeURIComponent(handle)}?fallback=false`;
 }
 
 const AVATAR_SIZE = 96;
@@ -39,10 +50,6 @@ function thrownError(error: unknown): { kind: "error"; reason: string } {
   return { kind: "error", reason: error instanceof Error ? error.name : "unknown error" };
 }
 
-/**
- * 画像の取得元 URL を返す。GitHub と Bluesky は公式の手段で取れるので、
- * ハンドルを第三者に渡さずに済むよう unavatar は X と LinkedIn だけに使う。
- */
 export async function resolveAvatarSource(
   service: AvatarService,
   handle: string,
@@ -53,12 +60,6 @@ export async function resolveAvatarSource(
       return {
         kind: "url",
         url: `https://github.com/${encodeURIComponent(handle)}.png?size=${AVATAR_SIZE}`,
-      };
-    case "x":
-    case "linkedin":
-      return {
-        kind: "url",
-        url: `https://unavatar.io/${service}/${encodeURIComponent(handle)}?fallback=false`,
       };
     case "bluesky":
       return resolveBlueskyAvatar(handle, fetcher);

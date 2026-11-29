@@ -5,6 +5,8 @@ import {
   fetchAvatar,
   getAvatar,
   hasAvatar,
+  unavatarUrl,
+  usesUnavatar,
   MISSING_TTL_SECONDS,
 } from "../src/avatar";
 
@@ -40,15 +42,33 @@ function memoryCache() {
 }
 
 describe("hasAvatar", () => {
-  it("GitHub・Bluesky・X・LinkedInをアバター対応サービスとして扱う", () => {
-    for (const service of ["github", "bluesky", "x", "linkedin"]) {
-      expect(hasAvatar(service)).toBe(true);
+  it("GitHubとBlueskyだけをサーバーで取得するサービスとして扱う", () => {
+    expect(hasAvatar("github")).toBe(true);
+    expect(hasAvatar("bluesky")).toBe(true);
+    for (const service of ["x", "linkedin", "facebook", "website"]) {
+      expect(hasAvatar(service)).toBe(false);
     }
   });
+});
 
-  it("FacebookとWebサイトは対象外にする", () => {
-    expect(hasAvatar("facebook")).toBe(false);
-    expect(hasAvatar("website")).toBe(false);
+describe("unavatarUrl", () => {
+  it("XとLinkedInはブラウザから読むunavatarのURLを返す", () => {
+    expect(unavatarUrl("x", "example")).toBe("https://unavatar.io/x/example?fallback=false");
+    expect(unavatarUrl("linkedin", "example")).toBe(
+      "https://unavatar.io/linkedin/example?fallback=false",
+    );
+    expect(usesUnavatar("x")).toBe(true);
+  });
+
+  it("ハンドルをパーセントエンコードしてパスを変えられないようにする", () => {
+    expect(unavatarUrl("x", "../evil")).toBe("https://unavatar.io/x/..%2Fevil?fallback=false");
+  });
+
+  it("unavatarを使わないサービスや空のハンドルではnullを返す", () => {
+    expect(unavatarUrl("github", "example")).toBeNull();
+    expect(unavatarUrl("facebook", "example")).toBeNull();
+    expect(unavatarUrl("x", "")).toBeNull();
+    expect(usesUnavatar("github")).toBe(false);
   });
 });
 
@@ -59,21 +79,10 @@ describe("fetchAvatar", () => {
     expect(result).toEqual({ kind: "found", avatar: { body: IMAGE, contentType: "image/jpeg" } });
   });
 
-  it("XとLinkedInはunavatarから取得する", async () => {
-    const fetcher = routedFetcher({ "https://unavatar.io/": () => imageResponse("image/png") });
-    expect((await fetchAvatar("x", "example", fetcher)).kind).toBe("found");
-    expect((await fetchAvatar("linkedin", "example", fetcher)).kind).toBe("found");
-    expect(String(fetcher.mock.calls[0]?.[0])).toBe("https://unavatar.io/x/example?fallback=false");
-  });
-
   it("ハンドルをパーセントエンコードして取得元のパスを変えられないようにする", async () => {
     const fetcher = routedFetcher({ "https://": () => imageResponse() });
     await fetchAvatar("github", "../evil", fetcher);
-    await fetchAvatar("x", "../evil", fetcher);
-    expect(fetcher.mock.calls.map(([url]) => String(url))).toEqual([
-      "https://github.com/..%2Fevil.png?size=96",
-      "https://unavatar.io/x/..%2Fevil?fallback=false",
-    ]);
+    expect(String(fetcher.mock.calls[0]?.[0])).toBe("https://github.com/..%2Fevil.png?size=96");
   });
 
   it("Blueskyはプロフィールのアバターを取得する", async () => {
@@ -101,36 +110,37 @@ describe("fetchAvatar", () => {
 
   it("画像が404のときはmissingになる", async () => {
     const fetcher = routedFetcher({
-      "https://unavatar.io/": () => new Response(null, { status: 404 }),
+      "https://github.com/": () => new Response(null, { status: 404 }),
     });
-    expect(await fetchAvatar("x", "nobody", fetcher)).toEqual({ kind: "missing" });
+    expect(await fetchAvatar("github", "nobody", fetcher)).toEqual({ kind: "missing" });
   });
 
   it("SVGなど許可していない形式の画像はmissingになる", async () => {
-    const fetcher = routedFetcher({ "https://unavatar.io/": () => imageResponse("image/svg+xml") });
-    expect(await fetchAvatar("x", "example", fetcher)).toEqual({ kind: "missing" });
+    const fetcher = routedFetcher({ "https://github.com/": () => imageResponse("image/svg+xml") });
+    expect(await fetchAvatar("github", "example", fetcher)).toEqual({ kind: "missing" });
   });
 
   it("通信エラーや5xxのときはerrorになる", async () => {
     const failing = vi.fn<typeof fetch>(async () => {
       throw new TypeError("network error");
     });
-    expect(await fetchAvatar("x", "example", failing)).toEqual({
+    expect(await fetchAvatar("github", "example", failing)).toEqual({
       kind: "error",
       reason: "TypeError",
     });
     const unavailable = routedFetcher({
-      "https://unavatar.io/": () => new Response(null, { status: 429 }),
+      "https://github.com/": () => new Response(null, { status: 429 }),
     });
-    expect(await fetchAvatar("x", "example", unavailable)).toEqual({
+    expect(await fetchAvatar("github", "example", unavailable)).toEqual({
       kind: "error",
-      reason: "HTTP 429 from unavatar.io",
+      reason: "HTTP 429 from github.com",
     });
   });
 
   it("対応していないサービスや空のハンドルでは取得しない", async () => {
     const fetcher = vi.fn<typeof fetch>();
     expect(await fetchAvatar("facebook", "example", fetcher)).toEqual({ kind: "missing" });
+    expect(await fetchAvatar("x", "example", fetcher)).toEqual({ kind: "missing" });
     expect(await fetchAvatar("github", "", fetcher)).toEqual({ kind: "missing" });
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -139,10 +149,10 @@ describe("fetchAvatar", () => {
 describe("getAvatar", () => {
   it("取得した画像をキャッシュし、2回目は外部に取りに行かない", async () => {
     const { cache, put } = memoryCache();
-    const fetcher = routedFetcher({ "https://unavatar.io/": () => imageResponse() });
+    const fetcher = routedFetcher({ "https://github.com/": () => imageResponse() });
 
-    const first = await getAvatar(cache, "x", "example", fetcher);
-    const second = await getAvatar(cache, "x", "example", fetcher);
+    const first = await getAvatar(cache, "github", "example", fetcher);
+    const second = await getAvatar(cache, "github", "example", fetcher);
 
     expect(first).toEqual({ kind: "found", avatar: { body: IMAGE, contentType: "image/jpeg" } });
     expect(second).toEqual(first);
@@ -153,11 +163,11 @@ describe("getAvatar", () => {
   it("画像がないという結果もキャッシュし、短い期間で再取得できるようにする", async () => {
     const { cache, put } = memoryCache();
     const fetcher = routedFetcher({
-      "https://unavatar.io/": () => new Response(null, { status: 404 }),
+      "https://github.com/": () => new Response(null, { status: 404 }),
     });
 
-    expect(await getAvatar(cache, "x", "nobody", fetcher)).toEqual({ kind: "missing" });
-    expect(await getAvatar(cache, "x", "nobody", fetcher)).toEqual({ kind: "missing" });
+    expect(await getAvatar(cache, "github", "nobody", fetcher)).toEqual({ kind: "missing" });
+    expect(await getAvatar(cache, "github", "nobody", fetcher)).toEqual({ kind: "missing" });
 
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(put.mock.calls[0]?.[2].expirationTtl).toBe(MISSING_TTL_SECONDS);
@@ -166,11 +176,11 @@ describe("getAvatar", () => {
   it("一時的なエラーはキャッシュせず、次回に再取得する", async () => {
     const { cache, put } = memoryCache();
     const fetcher = routedFetcher({
-      "https://unavatar.io/": () => new Response(null, { status: 503 }),
+      "https://github.com/": () => new Response(null, { status: 503 }),
     });
 
-    expect((await getAvatar(cache, "x", "example", fetcher)).kind).toBe("error");
-    expect((await getAvatar(cache, "x", "example", fetcher)).kind).toBe("error");
+    expect((await getAvatar(cache, "github", "example", fetcher)).kind).toBe("error");
+    expect((await getAvatar(cache, "github", "example", fetcher)).kind).toBe("error");
 
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(put).not.toHaveBeenCalled();
