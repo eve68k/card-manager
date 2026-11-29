@@ -3,6 +3,16 @@ import { SOCIAL_SERVICE_IDS } from "./social";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+function blankToNull(value: string): string | null {
+  return value === "" ? null : value;
+}
+
+const optionalDateInput = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || DATE_PATTERN.test(v), "日付の形式が正しくありません")
+  .transform(blankToNull);
+
 export const contactInputSchema = z.object({
   name: z.string().trim().min(1, "名前を入力してください").max(100),
   affiliation: z.string().trim().max(200),
@@ -23,12 +33,7 @@ export type ContactInput = z.infer<typeof contactInputSchema>;
 
 export const eventInputSchema = z.object({
   name: z.string().trim().min(1, "イベント名を入力してください").max(200),
-  // 日付入力を空にしたまま送れるよう、空文字は null として受け付ける
-  date: z
-    .string()
-    .trim()
-    .refine((v) => v === "" || DATE_PATTERN.test(v), "日付の形式が正しくありません")
-    .transform((v) => (v === "" ? null : v)),
+  date: optionalDateInput,
   place: z.string().trim().max(200),
 });
 

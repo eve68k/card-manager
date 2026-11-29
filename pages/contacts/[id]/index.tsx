@@ -73,13 +73,7 @@ export default function ContactPage({ contact }: Props) {
             })}
           </ul>
           {contact.socialLinks.some((link) => usesUnavatar(link.service)) && (
-            // unavatar の無料プランは表記が必須
-            <p className="attribution">
-              アイコン提供:{" "}
-              <a href="https://unavatar.io" target="_blank" rel="noreferrer noopener">
-                unavatar.io
-              </a>
-            </p>
+            <UnavatarFreePlanAttribution />
           )}
         </section>
       )}
@@ -96,5 +90,16 @@ export default function ContactPage({ contact }: Props) {
         />
       </footer>
     </article>
+  );
+}
+
+function UnavatarFreePlanAttribution() {
+  return (
+    <p className="attribution">
+      アイコン提供:{" "}
+      <a href="https://unavatar.io" target="_blank" rel="noreferrer noopener">
+        unavatar.io
+      </a>
+    </p>
   );
 }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { displayHandle, normalizeHandle, socialLabel, socialUrl } from "../src/social";
+import {
+  displayHandle,
+  normalizeHandle,
+  socialLabel,
+  socialUrl,
+  supportedSocialLinks,
+} from "../src/social";
 
 describe("normalizeHandle", () => {
   it("先頭の@を取り除く", () => {
@@ -65,5 +71,16 @@ describe("表示用ヘルパー", () => {
   it("対応していないサービスはIDをそのままラベルにする", () => {
     expect(socialLabel("github")).toBe("GitHub");
     expect(socialLabel("myspace")).toBe("myspace");
+  });
+});
+
+describe("supportedSocialLinks", () => {
+  it("対応サービスから外れたリンクが保存されていても、編集画面に出さない", () => {
+    expect(
+      supportedSocialLinks([
+        { service: "github", handle: "octocat" },
+        { service: "myspace", handle: "tom" },
+      ]),
+    ).toEqual([{ service: "github", handle: "octocat" }]);
   });
 });

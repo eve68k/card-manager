@@ -2,13 +2,8 @@ import { Form, Link, useForm } from "@void/react";
 import { useState } from "react";
 import { routeUrl } from "void/routes";
 import { EventFields, emptyEventForm } from "../../src/components/EventFields";
-import { formatDate } from "../../src/format";
+import { formatDate, isoDateInJapan } from "../../src/format";
 import type { Props } from "./index.server";
-
-function todayInJapan(): string {
-  // sv-SE ロケールは YYYY-MM-DD 形式で出力されるので、date input の値にそのまま使える
-  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-}
 
 export default function EventsPage({ events }: Props) {
   const [creating, setCreating] = useState(false);
@@ -26,7 +21,7 @@ export default function EventsPage({ events }: Props) {
             type="button"
             className="button primary small"
             onClick={() => {
-              if (!form.data.date) form.setData("date", todayInJapan());
+              if (!form.data.date) form.setData("date", isoDateInJapan(new Date()));
               setCreating(true);
             }}
           >
