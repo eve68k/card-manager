@@ -1,0 +1,103 @@
+name: Preview
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  # 取り消すと D1 マイグレーションだけ適用された状態が残り得るため、後続は待たせる
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  # wrangler は void.config.ts を読まないため、デプロイ先のアカウントをここでも固定する
+  CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
+  PREVIEW_ALIAS: pr-${{ github.event.pull_request.number }}
+  PREVIEW_DB: card-manager-pr-${{ github.event.pull_request.number }}
+
+jobs:
+  deploy:
+    # フォークからの PR には Secrets が渡されない
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      # 本番の D1 を共有すると、PR のマイグレーションが本番に適用されてしまう
+      - name: Ensure preview database
+        run: |
+          find_db() {
+            pnpm exec wrangler d1 list --json | jq -r --arg name "$PREVIEW_DB" '.[] | select(.name == $name) | .uuid'
+          }
+          id="$(find_db)"
+          if [ -z "$id" ]; then
+            pnpm exec wrangler d1 create "$PREVIEW_DB"
+            id="$(find_db)"
+          fi
+          echo "PREVIEW_DB_ID=$id" >> "$GITHUB_ENV"
+      # void deploy は本番への切り替えまで行うため、生成された wrangler.json を書き換えて wrangler でバージョンだけアップロードする
+      - name: Write preview config
+        run: |
+          jq \
+            --arg name "$PREVIEW_DB" \
+            --arg id "$PREVIEW_DB_ID" \
+            --arg migrations "$GITHUB_WORKSPACE/db/migrations" \
+            'del(.routes)
+             | .d1_databases |= map(
+                 if .binding == "DB"
+                 then .database_name = $name | .database_id = $id | .migrations_dir = $migrations
+                 else . end)' \
+            dist/ssr/wrangler.json > dist/ssr/wrangler.preview.json
+      # void も wrangler と同じ d1_migrations テーブルで適用済みのマイグレーションを管理している
+      - name: Apply migrations
+        run: pnpm exec wrangler d1 migrations apply DB --remote -c dist/ssr/wrangler.preview.json
+      - name: Upload preview version
+        env:
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
+        run: |
+          pnpm exec wrangler versions upload \
+            -c dist/ssr/wrangler.preview.json \
+            --preview-alias "$PREVIEW_ALIAS" \
+            --tag "$PREVIEW_ALIAS" \
+            --message "PR #${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }}"
+          url="$(jq -r 'select(.type == "version-upload") | .preview_alias_url' "$WRANGLER_OUTPUT_FILE_PATH")"
+          echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
+      - name: Comment preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          marker="<!-- preview-deploy -->"
+          body="$(printf '%s\nプレビュー: %s\n\nコミット: %s' "$marker" "$PREVIEW_URL" "$HEAD_SHA")"
+          comment_id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)"
+          if [ -n "$comment_id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -f body="$body"
+          else
+            gh pr comment "$PR_NUMBER" --body "$body"
+          fi
+
+  cleanup:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      # プレビューエイリアスは wrangler から削除できないため、D1 だけを片付ける。エイリアスは Access の内側に残る
+      - name: Delete preview database
+        run: |
+          if pnpm exec wrangler d1 list --json | jq -e --arg name "$PREVIEW_DB" 'any(.[]; .name == $name)' > /dev/null; then
+            pnpm exec wrangler d1 delete "$PREVIEW_DB" -y
+          fi
