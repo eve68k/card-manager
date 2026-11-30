@@ -1,0 +1,28 @@
+name: Labels
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/labels.json
+      - scripts/sync-labels.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: labels
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Node and pnpm pinned in mise.toml
+        uses: jdx/mise-action@v5
+      - name: Sync repository labels with .github/labels.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/sync-labels.ts

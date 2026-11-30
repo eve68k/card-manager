@@ -1,0 +1,32 @@
+[
+  {
+    "name": "機能拡張",
+    "color": "a2eeef",
+    "description": "アプリの機能を足す・変える",
+    "previousNames": ["enhancement"]
+  },
+  {
+    "name": "不具合",
+    "color": "d73a4a",
+    "description": "アプリが期待どおりに動かない",
+    "previousNames": ["bug"]
+  },
+  {
+    "name": "運用",
+    "color": "0e8a16",
+    "description": "デプロイ・CI・インフラ・開発の進め方",
+    "previousNames": []
+  },
+  {
+    "name": "ドキュメントその他",
+    "color": "0075ca",
+    "description": "ドキュメントや、ほかに当てはまらないもの",
+    "previousNames": ["documentation"]
+  },
+  {
+    "name": "Agent",
+    "color": "5319e7",
+    "description": "エージェントが担当する",
+    "previousNames": []
+  }
+]
