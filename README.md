@@ -17,3 +17,28 @@
 ## 技術
 
 Voidフレームワークを利用しCloudflare上にデプロイする
+
+## エージェントによる自動着手
+
+Issue に `Agent` ラベルを付けると、オーナーの Mac で動く Orca の automation が10分ごとに確認し、未着手の Issue を1件ずつ、`origin/main` から作った新しい worktree で Claude Code に実装させる。エージェントは `ship` スキルの手順で PR まで進め、マージはしない。
+
+Issue の状態はラベルで表す。
+
+| ラベル              | 意味                                                                                                     | 付けるのは                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `Agent`             | エージェントに任せる                                                                                     | オーナー                          |
+| `agent:working`     | 作業中                                                                                                   | エージェント (`pnpm agent:claim`) |
+| `agent:needs-input` | Issue のコメントでオーナーの回答を待っている。回答したらオーナーがこのラベルを外すと、もう一度着手される | エージェント (`pnpm agent:mark`)  |
+| `agent:pr-open`     | PR を出した。Issue のコメントに PR の URL がある                                                         | エージェント (`pnpm agent:mark`)  |
+
+Mac がスリープしているあいだや Orca が起動していないあいだは動かない。
+
+### 設定を作り直す
+
+automation の設定はリポジトリの外 (Orca) にあるため、消えたら Mac の Orca の中で、このリポジトリのメインの checkout から次を実行する。ラベルも作り直す。
+
+```sh
+pnpm agent:setup
+```
+
+設定の中身 (確認の間隔・precheck・プロンプト) は `scripts/agent-issues.ts` にある。変えたら `orca automations list` で ID を調べ、`orca automations remove <ID>` で消してから `pnpm agent:setup` を実行し直す。
