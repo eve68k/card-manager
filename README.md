@@ -17,3 +17,7 @@
 ## 技術
 
 Voidフレームワークを利用しCloudflare上にデプロイする
+
+## 開発の進め方
+
+Issue に `Agent` ラベルを付けると、Orca の Bot が着手して PR まで出す。仕組みと設定の作り直し方は [docs/agent-issues.md](docs/agent-issues.md) にある。
