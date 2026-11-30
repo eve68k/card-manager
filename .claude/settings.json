@@ -5,6 +5,7 @@
       "Bash(pnpm install:*)",
       "Bash(pnpm build:*)",
       "Bash(pnpm verify:*)",
+      "Bash(pnpm screenshot:*)",
       "Bash(pnpm exec vp check:*)",
       "Bash(pnpm exec vp test:*)",
       "Bash(pnpm exec tsc --noEmit:*)",
