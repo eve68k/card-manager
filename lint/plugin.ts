@@ -98,11 +98,40 @@ const pendingSubmitButton = defineRule({
   },
 });
 
+const FORM_PRIMITIVES = new Set(["Form", "useForm"]);
+const DRAFT_FORM_MODULE = /(^|[\\/])src[\\/]draft-form\.tsx$/;
+
+const useDraftForm = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      useDraftForm:
+        "{{name}} を @void/react から直接使わず、src/draft-form.tsx の useDraftForm と DraftFormView を使ってください。サーバーエラーや通信失敗で入力内容が失われないようにするためです。",
+    },
+  },
+  create(context) {
+    if (DRAFT_FORM_MODULE.test(context.filename)) return {};
+    return {
+      ImportDeclaration(node) {
+        if (node.source.value !== "@void/react") return;
+        for (const specifier of node.specifiers) {
+          if (specifier.type !== "ImportSpecifier") continue;
+          const imported = specifier.imported;
+          const name = imported.type === "Identifier" ? imported.name : String(imported.value);
+          if (FORM_PRIMITIVES.has(name))
+            context.report({ node: specifier, messageId: "useDraftForm", data: { name } });
+        }
+      },
+    };
+  },
+});
+
 export default definePlugin({
   meta: { name: "card-manager" },
   rules: {
     "no-comments": noComments,
     "japanese-test-title": japaneseTestTitle,
     "pending-submit-button": pendingSubmitButton,
+    "use-draft-form": useDraftForm,
   },
 });

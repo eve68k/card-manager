@@ -1,54 +1,71 @@
-import { Form, Link, useForm } from "@void/react";
-import { useState } from "react";
+import { Link } from "@void/react";
 import { routeUrl } from "void/routes";
 import { EventFields, emptyEventForm } from "../../src/components/EventFields";
+import { PendingButton } from "../../src/components/PendingButton";
+import {
+  DraftFormView,
+  draftKey,
+  FormErrorBoundary,
+  useDraftForm,
+  usePanelOpenedByDraft,
+} from "../../src/draft-form";
 import { formatDateRange } from "../../src/event-dates";
 import { isoDateInJapan } from "../../src/format";
 import type { Props } from "./index.server";
-import { PendingButton } from "../../src/components/PendingButton";
+
+function NewEventForm({ onClose }: { onClose: () => void }) {
+  const draft = useDraftForm(
+    "/events",
+    { ...emptyEventForm, date: isoDateInJapan(new Date()) },
+    { resetOnSuccess: true, onSuccess: onClose },
+  );
+  const { form } = draft;
+
+  return (
+    <DraftFormView draft={draft} className="form panel">
+      <EventFields
+        idPrefix="new-event"
+        data={form.data}
+        errors={form.errors}
+        setField={(key, value) => form.setData(key, value)}
+      />
+      <div className="form-actions">
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            draft.discard();
+            onClose();
+          }}
+        >
+          キャンセル
+        </button>
+        <PendingButton type="submit" className="button primary" pending={form.pending}>
+          作成する
+        </PendingButton>
+      </div>
+    </DraftFormView>
+  );
+}
 
 export default function EventsPage({ events }: Props) {
-  const [creating, setCreating] = useState(false);
-  const form = useForm("/events", emptyEventForm, {
-    resetOnSuccess: true,
-    onSuccess: () => setCreating(false),
-  });
+  const [creating, setCreating] = usePanelOpenedByDraft(draftKey("/events"));
 
   return (
     <>
       <div className="page-heading">
         <h1>イベント</h1>
         {!creating && (
-          <button
-            type="button"
-            className="button primary small"
-            onClick={() => {
-              if (!form.data.date) form.setData("date", isoDateInJapan(new Date()));
-              setCreating(true);
-            }}
-          >
+          <button type="button" className="button primary small" onClick={() => setCreating(true)}>
             ＋ 追加
           </button>
         )}
       </div>
 
       {creating && (
-        <Form form={form} className="form panel">
-          <EventFields
-            idPrefix="new-event"
-            data={form.data}
-            errors={form.errors}
-            setField={(key, value) => form.setData(key, value)}
-          />
-          <div className="form-actions">
-            <button type="button" className="button" onClick={() => setCreating(false)}>
-              キャンセル
-            </button>
-            <PendingButton type="submit" className="button primary" pending={form.pending}>
-              作成する
-            </PendingButton>
-          </div>
-        </Form>
+        <FormErrorBoundary>
+          <NewEventForm onClose={() => setCreating(false)} />
+        </FormErrorBoundary>
       )}
 
       {events.length === 0 ? (

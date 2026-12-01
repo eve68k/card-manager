@@ -71,3 +71,27 @@ describe("送信ボタンに処理中の表示を求めるルール", () => {
     ],
   });
 });
+
+describe("フォームに下書きの保持を求めるルール", () => {
+  tester.run("use-draft-form", rules["use-draft-form"]!, {
+    valid: [
+      { code: 'import { Link, action } from "@void/react";', filename: "pages/a.tsx" },
+      {
+        code: 'import { Form, useForm } from "@void/react";',
+        filename: "/repo/src/draft-form.tsx",
+      },
+    ],
+    invalid: [
+      {
+        code: 'import { useForm } from "@void/react";',
+        filename: "pages/a.tsx",
+        errors: [{ messageId: "useDraftForm" }],
+      },
+      {
+        code: 'import { Form as F, Link } from "@void/react";',
+        filename: "pages/a.tsx",
+        errors: [{ messageId: "useDraftForm" }],
+      },
+    ],
+  });
+});
