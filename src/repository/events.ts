@@ -8,6 +8,7 @@ export async function listEvents() {
       id: events.id,
       name: events.name,
       date: events.date,
+      endDate: events.endDate,
       place: events.place,
       contactCount: count(contactEvents.contactId),
     })

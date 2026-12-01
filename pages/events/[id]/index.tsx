@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
 import { ContactList } from "../../../src/components/ContactList";
 import { EventFields } from "../../../src/components/EventFields";
-import { formatDate } from "../../../src/format";
+import { formatDateRange } from "../../../src/event-dates";
 import type { Props } from "./index.server";
 import { PendingButton } from "../../../src/components/PendingButton";
 
@@ -12,7 +12,7 @@ export default function EventPage({ event, contacts }: Props) {
   const params = { id: String(event.id) };
   const form = useForm(
     "/events/[id]?update",
-    { name: event.name, date: event.date ?? "", place: event.place },
+    { name: event.name, date: event.date ?? "", endDate: event.endDate ?? "", place: event.place },
     { params, onSuccess: () => setEditing(false) },
   );
 
@@ -46,7 +46,7 @@ export default function EventPage({ event, contacts }: Props) {
         <header className="detail-header">
           <h1>{event.name}</h1>
           <p className="detail-sub">
-            {[formatDate(event.date), event.place].filter(Boolean).join(" / ")}
+            {[formatDateRange(event), event.place].filter(Boolean).join(" / ")}
           </p>
           <div className="detail-actions">
             <button type="button" className="button small" onClick={() => setEditing(true)}>

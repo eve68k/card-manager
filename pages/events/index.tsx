@@ -2,7 +2,8 @@ import { Form, Link, useForm } from "@void/react";
 import { useState } from "react";
 import { routeUrl } from "void/routes";
 import { EventFields, emptyEventForm } from "../../src/components/EventFields";
-import { formatDate, isoDateInJapan } from "../../src/format";
+import { formatDateRange } from "../../src/event-dates";
+import { isoDateInJapan } from "../../src/format";
 import type { Props } from "./index.server";
 import { PendingButton } from "../../src/components/PendingButton";
 
@@ -63,7 +64,7 @@ export default function EventsPage({ events }: Props) {
               >
                 <span className="card-title">{event.name}</span>
                 <span className="card-meta">
-                  {[formatDate(event.date), event.place].filter(Boolean).join(" / ")}
+                  {[formatDateRange(event), event.place].filter(Boolean).join(" / ")}
                 </span>
                 <span className="card-sub">{event.contactCount}人</span>
               </Link>
