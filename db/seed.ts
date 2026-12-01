@@ -4,7 +4,7 @@ export default defineSeed<typeof import("./schema")>(async ({ db, schema }) => {
   const [conf, meetup] = await db
     .insert(schema.events)
     .values([
-      { name: "TechConf 2026", date: "2026-10-12", place: "東京" },
+      { name: "TechConf 2026", date: "2026-10-12", endDate: "2026-10-14", place: "東京" },
       { name: "Rust Meetup #42", date: "2026-11-08", place: "渋谷" },
     ])
     .returning({ id: schema.events.id });

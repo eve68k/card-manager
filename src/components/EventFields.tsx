@@ -1,6 +1,6 @@
-export type EventFormData = { name: string; date: string; place: string };
+export type EventFormData = { name: string; date: string; endDate: string; place: string };
 
-export const emptyEventForm: EventFormData = { name: "", date: "", place: "" };
+export const emptyEventForm: EventFormData = { name: "", date: "", endDate: "", place: "" };
 
 export function EventFields({
   idPrefix,
@@ -29,7 +29,7 @@ export function EventFields({
       </div>
       <div className="field-row">
         <div className="field">
-          <label htmlFor={`${idPrefix}-date`}>日付</label>
+          <label htmlFor={`${idPrefix}-date`}>開始日</label>
           <input
             id={`${idPrefix}-date`}
             type="date"
@@ -39,15 +39,27 @@ export function EventFields({
           {errors.date && <p className="field-error">{errors.date}</p>}
         </div>
         <div className="field">
-          <label htmlFor={`${idPrefix}-place`}>場所</label>
+          <label htmlFor={`${idPrefix}-end-date`}>終了日</label>
           <input
-            id={`${idPrefix}-place`}
-            value={data.place}
-            onChange={(e) => setField("place", e.target.value)}
-            maxLength={200}
-            autoComplete="off"
+            id={`${idPrefix}-end-date`}
+            type="date"
+            value={data.endDate}
+            min={data.date || undefined}
+            onChange={(e) => setField("endDate", e.target.value)}
           />
+          {errors.endDate && <p className="field-error">{errors.endDate}</p>}
         </div>
+      </div>
+      <p className="hint">1日だけのイベントは終了日を空にします</p>
+      <div className="field">
+        <label htmlFor={`${idPrefix}-place`}>場所</label>
+        <input
+          id={`${idPrefix}-place`}
+          value={data.place}
+          onChange={(e) => setField("place", e.target.value)}
+          maxLength={200}
+          autoComplete="off"
+        />
       </div>
     </>
   );

@@ -26,6 +26,7 @@ export const events = sqliteTable("events", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   date: calendarDateWithoutTimeZone("date"),
+  endDate: calendarDateWithoutTimeZone("end_date"),
   place: text("place").notNull().default(""),
   ...timestamps,
 });

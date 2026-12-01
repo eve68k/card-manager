@@ -133,7 +133,13 @@ export async function getContact(id: number) {
       .where(eq(contactTags.contactId, id))
       .orderBy(asc(tags.name)),
     db
-      .select({ id: events.id, name: events.name, date: events.date, place: events.place })
+      .select({
+        id: events.id,
+        name: events.name,
+        date: events.date,
+        endDate: events.endDate,
+        place: events.place,
+      })
       .from(contactEvents)
       .innerJoin(events, eq(events.id, contactEvents.eventId))
       .where(eq(contactEvents.contactId, id))

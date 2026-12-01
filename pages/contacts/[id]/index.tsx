@@ -3,7 +3,7 @@ import { routeUrl } from "void/routes";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
 import { usesUnavatar } from "../../../src/avatar";
 import { SocialAvatar } from "../../../src/components/SocialAvatar";
-import { formatDate } from "../../../src/format";
+import { formatDateRange } from "../../../src/event-dates";
 import { displayHandle, socialLabel, socialUrl } from "../../../src/social";
 import type { Props } from "./index.server";
 
@@ -42,7 +42,7 @@ export default function ContactPage({ contact }: Props) {
                 <Link href={routeUrl("/events/[id]", { params: { id: event.id } })}>
                   {event.name}
                 </Link>
-                {event.date && <small> {formatDate(event.date)}</small>}
+                {event.date && <small> {formatDateRange(event)}</small>}
                 {event.place && <small> / {event.place}</small>}
               </li>
             ))}

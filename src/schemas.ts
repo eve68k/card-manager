@@ -31,11 +31,29 @@ export const contactInputSchema = z.object({
 
 export type ContactInput = z.infer<typeof contactInputSchema>;
 
-export const eventInputSchema = z.object({
-  name: z.string().trim().min(1, "イベント名を入力してください").max(200),
-  date: optionalDateInput,
-  place: z.string().trim().max(200),
-});
+export const eventInputSchema = z
+  .object({
+    name: z.string().trim().min(1, "イベント名を入力してください").max(200),
+    date: optionalDateInput,
+    endDate: optionalDateInput,
+    place: z.string().trim().max(200),
+  })
+  .superRefine(({ date, endDate }, ctx) => {
+    if (endDate === null) return;
+    if (date === null) {
+      ctx.addIssue({ code: "custom", path: ["endDate"], message: "開始日を入力してください" });
+    } else if (endDate < date) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endDate"],
+        message: "終了日は開始日以降にしてください",
+      });
+    }
+  })
+  .transform((input) => ({
+    ...input,
+    endDate: input.endDate === input.date ? null : input.endDate,
+  }));
 
 export type EventInput = z.infer<typeof eventInputSchema>;
 

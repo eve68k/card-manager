@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatDate } from "../format";
+import { formatDateRange } from "../event-dates";
 import { SOCIAL_SERVICE_IDS, SOCIAL_SERVICES, type SocialService } from "../social";
 
 export type ContactFormData = {
@@ -20,7 +20,7 @@ export const emptyContactForm: ContactFormData = {
   socialLinks: [{ service: "x", handle: "" }],
 };
 
-type EventOption = { id: number; name: string; date: string | null };
+type EventOption = { id: number; name: string; date: string | null; endDate: string | null };
 
 const EVENT_FILTER_THRESHOLD = 8;
 
@@ -101,7 +101,7 @@ export function ContactFields({
                     onChange={(e) => toggleEvent(event.id, e.target.checked)}
                   />
                   <span>{event.name}</span>
-                  {event.date && <small>{formatDate(event.date)}</small>}
+                  {event.date && <small>{formatDateRange(event)}</small>}
                 </label>
               ))}
             </div>
