@@ -12,6 +12,7 @@ export default defineConfig({
       "card-manager/no-comments": "error",
       "card-manager/japanese-test-title": "error",
       "card-manager/pending-submit-button": "error",
+      "card-manager/use-draft-form": "error",
       "no-alert": "error",
     },
   },

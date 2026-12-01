@@ -595,3 +595,31 @@ footer.detail-actions {
     opacity: 0;
   }
 }
+
+[data-void-form-error],
+.form-notice {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+[data-void-form-error],
+.form-notice.error {
+  background: transparent;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.form-notice.error {
+  margin-bottom: 16px;
+}
+
+[data-void-form-error] p,
+.form-notice p {
+  margin: 0;
+}

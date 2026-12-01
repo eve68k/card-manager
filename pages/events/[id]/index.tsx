@@ -1,47 +1,63 @@
-import { action, Form, useForm } from "@void/react";
-import { useState } from "react";
+import { action } from "@void/react";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
 import { ContactList } from "../../../src/components/ContactList";
 import { EventFields } from "../../../src/components/EventFields";
 import { formatDateRange } from "../../../src/event-dates";
 import type { Props } from "./index.server";
 import { PendingButton } from "../../../src/components/PendingButton";
+import {
+  DraftFormView,
+  draftKey,
+  FormErrorBoundary,
+  useDraftForm,
+  usePanelOpenedByDraft,
+} from "../../../src/draft-form";
 
-export default function EventPage({ event, contacts }: Props) {
-  const [editing, setEditing] = useState(false);
-  const params = { id: String(event.id) };
-  const form = useForm(
+function EditEventForm({ event, onClose }: Pick<Props, "event"> & { onClose: () => void }) {
+  const draft = useDraftForm(
     "/events/[id]?update",
     { name: event.name, date: event.date ?? "", endDate: event.endDate ?? "", place: event.place },
-    { params, onSuccess: () => setEditing(false) },
+    { params: { id: String(event.id) }, onSuccess: onClose },
   );
+  const { form } = draft;
+
+  return (
+    <DraftFormView draft={draft} className="form panel">
+      <EventFields
+        idPrefix="edit-event"
+        data={form.data}
+        errors={form.errors}
+        setField={(key, value) => form.setData(key, value)}
+      />
+      <div className="form-actions">
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            draft.discard();
+            onClose();
+          }}
+        >
+          キャンセル
+        </button>
+        <PendingButton type="submit" className="button primary" pending={form.pending}>
+          保存する
+        </PendingButton>
+      </div>
+    </DraftFormView>
+  );
+}
+
+export default function EventPage({ event, contacts }: Props) {
+  const params = { id: String(event.id) };
+  const [editing, setEditing] = usePanelOpenedByDraft(draftKey("/events/[id]?update", params));
 
   return (
     <article className="detail">
       {editing ? (
-        <Form form={form} className="form panel">
-          <EventFields
-            idPrefix="edit-event"
-            data={form.data}
-            errors={form.errors}
-            setField={(key, value) => form.setData(key, value)}
-          />
-          <div className="form-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                form.reset();
-                setEditing(false);
-              }}
-            >
-              キャンセル
-            </button>
-            <PendingButton type="submit" className="button primary" pending={form.pending}>
-              保存する
-            </PendingButton>
-          </div>
-        </Form>
+        <FormErrorBoundary>
+          <EditEventForm event={event} onClose={() => setEditing(false)} />
+        </FormErrorBoundary>
       ) : (
         <header className="detail-header">
           <h1>{event.name}</h1>
