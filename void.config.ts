@@ -21,5 +21,13 @@ export default defineConfig({
     routes: [{ pattern: "card-man.cloud-ae.dev", custom_domain: true }],
     workers_dev: false,
     preview_urls: true,
+    observability: {
+      enabled: true,
+      head_sampling_rate: 1,
+      redact_query_string: true,
+      logs: { enabled: true, invocation_logs: true, head_sampling_rate: 1 },
+      traces: { enabled: true, head_sampling_rate: 1 },
+      issues: { enabled: true },
+    },
   },
 });

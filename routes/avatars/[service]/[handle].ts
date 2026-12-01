@@ -15,7 +15,7 @@ export const GET = defineHandler(async (c) => {
     case "not-found":
       return c.body(null, 404);
     case "temporary-failure":
-      console.warn(`avatar fetch failed: ${service}/${handle}: ${result.reason}`);
-      return c.text(`avatar fetch failed: ${result.reason}`, 502);
+      console.error(result.error);
+      return c.text(`avatar fetch failed: ${result.error.reason}`, 502);
   }
 });

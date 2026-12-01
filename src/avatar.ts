@@ -35,22 +35,40 @@ export const NOT_FOUND_TTL_SECONDS = 24 * 60 * 60;
 
 export type Avatar = { body: ArrayBuffer; contentType: string };
 
+export class AvatarFetchError extends Error {
+  override name = "AvatarFetchError";
+  readonly service: ServerFetchedAvatarService;
+  readonly reason: string;
+
+  constructor(service: ServerFetchedAvatarService, reason: string) {
+    super(`${service}: ${reason}`);
+    this.service = service;
+    this.reason = reason;
+  }
+}
+
+type TemporaryFailure = { kind: "temporary-failure"; error: AvatarFetchError };
+
 export type AvatarResult =
   | { kind: "found"; avatar: Avatar }
   | { kind: "not-found" }
-  | { kind: "temporary-failure"; reason: string };
+  | TemporaryFailure;
 
 function httpError(
+  service: ServerFetchedAvatarService,
   res: Response,
   url: string | URL,
-): { kind: "temporary-failure"; reason: string } {
-  return { kind: "temporary-failure", reason: `HTTP ${res.status} from ${new URL(url).host}` };
-}
-
-function thrownError(error: unknown): { kind: "temporary-failure"; reason: string } {
+): TemporaryFailure {
   return {
     kind: "temporary-failure",
-    reason: error instanceof Error ? error.name : "unknown error",
+    error: new AvatarFetchError(service, `HTTP ${res.status} from ${new URL(url).host}`),
+  };
+}
+
+function thrownError(service: ServerFetchedAvatarService, error: unknown): TemporaryFailure {
+  return {
+    kind: "temporary-failure",
+    error: new AvatarFetchError(service, error instanceof Error ? error.name : "unknown error"),
   };
 }
 
@@ -58,11 +76,7 @@ export async function resolveAvatarSource(
   service: ServerFetchedAvatarService,
   handle: string,
   fetcher: typeof fetch,
-): Promise<
-  | { kind: "url"; url: string }
-  | { kind: "not-found" }
-  | { kind: "temporary-failure"; reason: string }
-> {
+): Promise<{ kind: "url"; url: string } | { kind: "not-found" } | TemporaryFailure> {
   switch (service) {
     case "github":
       return {
@@ -80,7 +94,7 @@ async function resolveBlueskyAvatar(handle: string, fetcher: typeof fetch) {
   try {
     const res = await fetcher(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (BLUESKY_UNKNOWN_HANDLE_STATUSES.includes(res.status)) return { kind: "not-found" } as const;
-    if (!res.ok) return httpError(res, url);
+    if (!res.ok) return httpError("bluesky", res, url);
     const profile: unknown = await res.json();
     const avatar = (profile as { avatar?: unknown } | null)?.avatar;
     if (typeof avatar !== "string" || !avatar.startsWith("https://")) {
@@ -88,7 +102,7 @@ async function resolveBlueskyAvatar(handle: string, fetcher: typeof fetch) {
     }
     return { kind: "url", url: avatar } as const;
   } catch (error) {
-    return thrownError(error);
+    return thrownError("bluesky", error);
   }
 }
 
@@ -105,7 +119,7 @@ export async function fetchAvatar(
   try {
     const res = await fetcher(source.url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (res.status === 404) return { kind: "not-found" };
-    if (!res.ok) return httpError(res, source.url);
+    if (!res.ok) return httpError(service, res, source.url);
 
     const contentType = res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
     if (!RASTER_IMAGE_TYPES.includes(contentType)) return { kind: "not-found" };
@@ -114,7 +128,7 @@ export async function fetchAvatar(
     if (body.byteLength === 0 || body.byteLength > MAX_IMAGE_BYTES) return { kind: "not-found" };
     return { kind: "found", avatar: { body, contentType } };
   } catch (error) {
-    return thrownError(error);
+    return thrownError(service, error);
   }
 }
 

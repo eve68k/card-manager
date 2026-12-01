@@ -124,21 +124,47 @@ describe("fetchAvatar", () => {
     expect(await fetchAvatar("github", "example", fetcher)).toEqual({ kind: "not-found" });
   });
 
-  it("通信エラーや5xxのときはerrorになる", async () => {
+  it("通信エラーや5xxのときは、サービスと原因を持つAvatarFetchErrorを返す", async () => {
     const failing = vi.fn<typeof fetch>(async () => {
       throw new TypeError("network error");
     });
-    expect(await fetchAvatar("github", "example", failing)).toEqual({
-      kind: "temporary-failure",
+    const thrown = await fetchAvatar("github", "example", failing);
+    expect(thrown.kind).toBe("temporary-failure");
+    expect(thrown.kind === "temporary-failure" && thrown.error).toMatchObject({
+      name: "AvatarFetchError",
+      service: "github",
       reason: "TypeError",
+      message: "github: TypeError",
     });
+
     const unavailable = fakeFetchByUrlPrefix({
-      "https://github.com/": () => new Response(null, { status: 429 }),
+      "https://public.api.bsky.app/": () => new Response(null, { status: 503 }),
     });
-    expect(await fetchAvatar("github", "example", unavailable)).toEqual({
-      kind: "temporary-failure",
-      reason: "HTTP 429 from github.com",
+    const http = await fetchAvatar("bluesky", "example.bsky.social", unavailable);
+    expect(http.kind === "temporary-failure" && http.error).toMatchObject({
+      service: "bluesky",
+      message: "bluesky: HTTP 503 from public.api.bsky.app",
     });
+  });
+
+  it("取得失敗のエラーには、ログに残しても名刺の人を特定できないようハンドルを含めない", async () => {
+    const handle = "private-handle";
+    const failures: Array<typeof fetch> = [
+      vi.fn<typeof fetch>(async (input) => {
+        throw new TypeError(`could not reach ${String(input)}`);
+      }),
+      vi.fn<typeof fetch>(async () => new Response(null, { status: 500 })),
+    ];
+    for (const service of ["github", "bluesky"]) {
+      for (const fetcher of failures) {
+        const result = await fetchAvatar(service, handle, fetcher);
+        expect(result.kind).toBe("temporary-failure");
+        if (result.kind !== "temporary-failure") continue;
+        expect(result.error.message).not.toContain(handle);
+        expect(result.error.stack).not.toContain(handle);
+        expect(JSON.stringify(result.error)).not.toContain(handle);
+      }
+    }
   });
 
   it("対応していないサービスや空のハンドルでは取得しない", async () => {

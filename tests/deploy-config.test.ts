@@ -28,4 +28,21 @@ describe("Cloudflareへのデプロイ設定", () => {
     expect(cloudflare.account_id).toMatch(/^[0-9a-f]{32}$/);
     expect(previewWorkflow.env.CLOUDFLARE_ACCOUNT_ID).toBe(cloudflare.account_id);
   });
+
+  it("例外・5xx・console.errorをWorkers Issuesでまとめて追えるようにする", () => {
+    expect(cloudflare.observability?.issues?.enabled).toBe(true);
+  });
+
+  it("個人利用でリクエストが少ないので、ログとトレースは間引かずに全件残す", () => {
+    expect(cloudflare.observability).toMatchObject({
+      enabled: true,
+      head_sampling_rate: 1,
+      logs: { enabled: true, invocation_logs: true, head_sampling_rate: 1 },
+      traces: { enabled: true, head_sampling_rate: 1 },
+    });
+  });
+
+  it("ログとトレースに残るURLからクエリ文字列を除く", () => {
+    expect(cloudflare.observability?.redact_query_string).toBe(true);
+  });
 });
