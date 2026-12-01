@@ -4,6 +4,7 @@ import { routeUrl } from "void/routes";
 import { EventFields, emptyEventForm } from "../../src/components/EventFields";
 import { formatDate, isoDateInJapan } from "../../src/format";
 import type { Props } from "./index.server";
+import { PendingButton } from "../../src/components/PendingButton";
 
 export default function EventsPage({ events }: Props) {
   const [creating, setCreating] = useState(false);
@@ -42,9 +43,9 @@ export default function EventsPage({ events }: Props) {
             <button type="button" className="button" onClick={() => setCreating(false)}>
               キャンセル
             </button>
-            <button type="submit" className="button primary" disabled={form.pending}>
+            <PendingButton type="submit" className="button primary" pending={form.pending}>
               作成する
-            </button>
+            </PendingButton>
           </div>
         </Form>
       )}

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { usePendingTask } from "../pending";
+import { PendingButton } from "./PendingButton";
 
 export function ConfirmDeleteButton({
   label,
@@ -8,7 +10,8 @@ export function ConfirmDeleteButton({
   onConfirm: () => Promise<void>;
 }) {
   const [armed, setArmed] = useState(false);
-  const [pending, setPending] = useState(false);
+  const deletion = usePendingTask<"delete">();
+  const pending = deletion.isPending("delete");
 
   if (!armed) {
     return (
@@ -23,21 +26,14 @@ export function ConfirmDeleteButton({
       <button type="button" className="button" onClick={() => setArmed(false)} disabled={pending}>
         やめる
       </button>
-      <button
+      <PendingButton
         type="button"
         className="button danger"
-        disabled={pending}
-        onClick={async () => {
-          setPending(true);
-          try {
-            await onConfirm();
-          } finally {
-            setPending(false);
-          }
-        }}
+        pending={pending}
+        onClick={() => deletion.run("delete", onConfirm)}
       >
         本当に削除する
-      </button>
+      </PendingButton>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { Form, useForm } from "@void/react";
 import { ContactFields, emptyContactForm } from "../../src/components/ContactFields";
 import type { Props } from "./new.server";
+import { PendingButton } from "../../src/components/PendingButton";
 
 export default function NewContactPage({ events }: Props) {
   const form = useForm("/contacts/new", emptyContactForm);
@@ -16,9 +17,9 @@ export default function NewContactPage({ events }: Props) {
           events={events}
         />
         <div className="form-actions">
-          <button type="submit" className="button primary" disabled={form.pending}>
+          <PendingButton type="submit" className="button primary" pending={form.pending}>
             登録する
-          </button>
+          </PendingButton>
         </div>
       </Form>
     </>

@@ -119,6 +119,7 @@ small {
 }
 
 .app-main {
+  position: relative;
   padding: 16px;
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
@@ -535,4 +536,58 @@ footer.detail-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.spinner {
+  flex: none;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.4em;
+  vertical-align: -0.125em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2s;
+  }
+}
+
+[aria-busy="true"] {
+  cursor: progress;
+}
+
+.page-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 4px;
+  padding-top: 64px;
+  color: var(--text-sub);
+  background: var(--bg);
+  animation: appear 0.15s 0.15s both;
+}
+
+.page-loading .spinner {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }

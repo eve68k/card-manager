@@ -3,6 +3,7 @@ import { routeUrl } from "void/routes";
 import { ContactFields, type ContactFormData } from "../../../src/components/ContactFields";
 import { supportedSocialLinks } from "../../../src/social";
 import type { Props } from "./edit.server";
+import { PendingButton } from "../../../src/components/PendingButton";
 
 export default function EditContactPage({ id, events, initial }: Props) {
   const initialData: ContactFormData = {
@@ -25,9 +26,9 @@ export default function EditContactPage({ id, events, initial }: Props) {
           <Link href={routeUrl("/contacts/[id]", { params: { id } })} className="button">
             キャンセル
           </Link>
-          <button type="submit" className="button primary" disabled={form.pending}>
+          <PendingButton type="submit" className="button primary" pending={form.pending}>
             保存する
-          </button>
+          </PendingButton>
         </div>
       </Form>
     </>

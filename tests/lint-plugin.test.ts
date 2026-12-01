@@ -52,3 +52,22 @@ describe("テストのタイトルを日本語にするルール", () => {
     ],
   });
 });
+
+describe("送信ボタンに処理中の表示を求めるルール", () => {
+  tester.run("pending-submit-button", rules["pending-submit-button"]!, {
+    valid: [
+      { code: '<button type="button">やめる</button>;', filename: "a.tsx" },
+      {
+        code: '<PendingButton type="submit" pending={p}>保存</PendingButton>;',
+        filename: "a.tsx",
+      },
+    ],
+    invalid: [
+      {
+        code: '<button type="submit">保存</button>;',
+        filename: "a.tsx",
+        errors: [{ messageId: "usePendingButton" }],
+      },
+    ],
+  });
+});
