@@ -5,6 +5,7 @@ import { ContactList } from "../../../src/components/ContactList";
 import { EventFields } from "../../../src/components/EventFields";
 import { formatDate } from "../../../src/format";
 import type { Props } from "./index.server";
+import { PendingButton } from "../../../src/components/PendingButton";
 
 export default function EventPage({ event, contacts }: Props) {
   const [editing, setEditing] = useState(false);
@@ -36,9 +37,9 @@ export default function EventPage({ event, contacts }: Props) {
             >
               キャンセル
             </button>
-            <button type="submit" className="button primary" disabled={form.pending}>
+            <PendingButton type="submit" className="button primary" pending={form.pending}>
               保存する
-            </button>
+            </PendingButton>
           </div>
         </Form>
       ) : (

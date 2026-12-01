@@ -1,19 +1,24 @@
 import { Link, useRouter } from "@void/react";
 import { useState } from "react";
 import { ContactList } from "../src/components/ContactList";
+import { PendingButton } from "../src/components/PendingButton";
+import { usePendingTask } from "../src/pending";
 import type { Props } from "./index.server";
 
 export default function ContactsPage({ contacts, tags, search, event }: Props) {
   const router = useRouter();
   const [keyword, setKeyword] = useState(search.q ?? "");
   const filtered = Boolean(search.q || search.tag || search.event);
+  const searching = usePendingTask();
 
-  const replaceSearch = (next: { q?: string; tag?: string; event?: number }) => {
+  const replaceSearch = (trigger: string, next: { q?: string; tag?: string; event?: number }) => {
     const query: Record<string, string> = {};
     if (next.q) query.q = next.q;
     if (next.tag) query.tag = next.tag;
     if (next.event) query.event = String(next.event);
-    void router.visit({ pathname: "/", query }, { replace: true, preserveScroll: true });
+    void searching.run(trigger, () =>
+      router.visit({ pathname: "/", query }, { replace: true, preserveScroll: true }),
+    );
   };
 
   return (
@@ -23,7 +28,7 @@ export default function ContactsPage({ contacts, tags, search, event }: Props) {
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          replaceSearch({ ...search, q: keyword.trim() });
+          replaceSearch("search", { ...search, q: keyword.trim() });
         }}
       >
         <input
@@ -34,25 +39,35 @@ export default function ContactsPage({ contacts, tags, search, event }: Props) {
           aria-label="検索キーワード"
           enterKeyHint="search"
         />
-        <button type="submit" className="button">
+        <PendingButton
+          type="submit"
+          className="button"
+          pending={searching.isPending("search")}
+          disabled={searching.pendingKey !== null}
+        >
           検索
-        </button>
+        </PendingButton>
       </form>
 
       {tags.length > 0 && (
         <div className="chips scroll" aria-label="タグで絞り込む">
           {tags.map((tag) => (
-            <button
+            <PendingButton
               key={tag.name}
               type="button"
               className="chip"
               aria-pressed={search.tag === tag.name}
+              pending={searching.isPending(`tag:${tag.name}`)}
+              disabled={searching.pendingKey !== null}
               onClick={() =>
-                replaceSearch({ ...search, tag: search.tag === tag.name ? undefined : tag.name })
+                replaceSearch(`tag:${tag.name}`, {
+                  ...search,
+                  tag: search.tag === tag.name ? undefined : tag.name,
+                })
               }
             >
               #{tag.name} <small>{tag.count}</small>
-            </button>
+            </PendingButton>
           ))}
         </div>
       )}
@@ -63,16 +78,18 @@ export default function ContactsPage({ contacts, tags, search, event }: Props) {
           {search.tag && <span>タグ: #{search.tag} </span>}
           {search.q && <span>「{search.q}」 </span>}
           {contacts.length}件
-          <button
+          <PendingButton
             type="button"
             className="link-button"
+            pending={searching.isPending("clear")}
+            disabled={searching.pendingKey !== null}
             onClick={() => {
               setKeyword("");
-              replaceSearch({});
+              replaceSearch("clear", {});
             }}
           >
             条件をクリア
-          </button>
+          </PendingButton>
         </p>
       )}
 

@@ -72,10 +72,37 @@ const japaneseTestTitle = defineRule({
   },
 });
 
+const pendingSubmitButton = defineRule({
+  meta: {
+    type: "suggestion",
+    messages: {
+      usePendingButton:
+        "送信ボタンには PendingButton を使い、処理中はスピナーを出して無効にしてください。",
+    },
+  },
+  create(context) {
+    return {
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier" || node.name.name !== "button") return;
+        const isSubmit = node.attributes.some(
+          (attribute) =>
+            attribute.type === "JSXAttribute" &&
+            attribute.name.type === "JSXIdentifier" &&
+            attribute.name.name === "type" &&
+            attribute.value?.type === "Literal" &&
+            attribute.value.value === "submit",
+        );
+        if (isSubmit) context.report({ node, messageId: "usePendingButton" });
+      },
+    };
+  },
+});
+
 export default definePlugin({
   meta: { name: "card-manager" },
   rules: {
     "no-comments": noComments,
     "japanese-test-title": japaneseTestTitle,
+    "pending-submit-button": pendingSubmitButton,
   },
 });
