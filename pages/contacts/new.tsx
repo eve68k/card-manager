@@ -1,3 +1,5 @@
+import { readCardWithServer } from "../../src/card-ocr-client";
+import { CardOcrPanel } from "../../src/components/CardOcrPanel";
 import { ContactFields, emptyContactForm } from "../../src/components/ContactFields";
 import { PendingButton } from "../../src/components/PendingButton";
 import { DraftFormView, FormErrorBoundary, useDraftForm } from "../../src/draft-form";
@@ -9,6 +11,11 @@ function NewContactForm({ events }: Props) {
 
   return (
     <DraftFormView draft={draft} className="form">
+      <CardOcrPanel
+        current={{ name: form.data.name, affiliation: form.data.affiliation }}
+        setField={(key, value) => form.setData(key, value)}
+        readCard={readCardWithServer}
+      />
       <ContactFields
         data={form.data}
         errors={form.errors}
