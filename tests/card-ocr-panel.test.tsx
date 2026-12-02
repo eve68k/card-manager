@@ -2,6 +2,11 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { act, click, render } from "./dom";
 import type { CardFields } from "../src/card-ocr";
+import {
+  CARD_OCR_FAILURE_MESSAGES,
+  CardOcrFailure,
+  type CardOcrFailureKind,
+} from "../src/card-ocr-failure";
 import { CardOcrPanel, type ReadCard } from "../src/components/CardOcrPanel";
 
 function Harness({ initial, readCard }: { initial: CardFields; readCard: ReadCard }) {
@@ -92,10 +97,35 @@ describe("CardOcrPanel", () => {
     const { container } = await mount({ name: "やまだ", affiliation: "" }, read.readCard);
 
     await choosePhoto(container);
-    await act(async () => read.reject(new Error("network")));
+    await act(async () => read.reject(new CardOcrFailure("unreadable")));
 
     expect(text(container, "#name")).toBe("やまだ");
-    expect(text(container, '[role="status"]')).toContain("読み取れませんでした");
+    expect(text(container, '[role="status"]')).toBe(CARD_OCR_FAILURE_MESSAGES.unreadable);
+  });
+
+  it.each(Object.keys(CARD_OCR_FAILURE_MESSAGES) as CardOcrFailureKind[])(
+    "失敗の種類 %s では、利用者が次にすることが分かる文言を出す",
+    async (kind) => {
+      const read = pendingRead();
+      const { container } = await mount({ name: "", affiliation: "" }, read.readCard);
+
+      await choosePhoto(container);
+      await act(async () => read.reject(new CardOcrFailure(kind)));
+
+      expect(text(container, '[role="status"]')).toBe(CARD_OCR_FAILURE_MESSAGES[kind]);
+    },
+  );
+
+  it("想定していない失敗は、読み取りサービスにつながらなかったものとして知らせる", async () => {
+    const read = pendingRead();
+    const { container } = await mount({ name: "", affiliation: "" }, read.readCard);
+
+    await choosePhoto(container);
+    await act(async () => read.reject(new TypeError("boom")));
+
+    const status = text(container, '[role="status"]');
+    expect(status).toBe(CARD_OCR_FAILURE_MESSAGES.service);
+    expect(status).not.toContain("boom");
   });
 
   it("読み取り中に撮り直したら、前の写真の結果は使わない", async () => {

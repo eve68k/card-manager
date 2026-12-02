@@ -1,4 +1,5 @@
-import { CARD_IMAGE_MAX_EDGE, parseCardOcrResponse } from "./card-ocr";
+import { CARD_IMAGE_MAX_EDGE, parseCardOcrResponse, type CardFields } from "./card-ocr";
+import { CardOcrFailure, cardOcrFailureFromStatus } from "./card-ocr-failure";
 import type { ReadCard } from "./components/CardOcrPanel";
 
 async function shrinkToJpeg(file: File): Promise<string> {
@@ -12,15 +13,39 @@ async function shrinkToJpeg(file: File): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.85);
 }
 
-export const readCardWithServer: ReadCard = async (file) => {
-  const image = await shrinkToJpeg(file);
-  const response = await fetch("/api/card-ocr", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ image }),
-  });
-  if (!response.ok) throw new Error(`card ocr failed: ${response.status}`);
-  const fields = parseCardOcrResponse(await response.json());
-  if (!fields) throw new Error("card ocr returned no fields");
+export async function requestCardOcr(
+  image: string,
+  send: typeof fetch = fetch,
+): Promise<CardFields> {
+  let response: Response;
+  try {
+    response = await send("/api/card-ocr", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image }),
+    });
+  } catch (cause) {
+    throw new CardOcrFailure("network", { cause });
+  }
+  if (response.redirected) throw new CardOcrFailure("session");
+  if (!response.ok) throw new CardOcrFailure(cardOcrFailureFromStatus(response.status));
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (cause) {
+    throw new CardOcrFailure("service", { cause });
+  }
+  const fields = parseCardOcrResponse(body);
+  if (!fields) throw new CardOcrFailure("unreadable");
   return fields;
+}
+
+export const readCardWithServer: ReadCard = async (file) => {
+  let image: string;
+  try {
+    image = await shrinkToJpeg(file);
+  } catch (cause) {
+    throw new CardOcrFailure("image", { cause });
+  }
+  return requestCardOcr(image);
 };

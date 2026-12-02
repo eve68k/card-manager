@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { mergeCardOcr, type CardFields } from "../card-ocr";
+import {
+  CARD_OCR_FAILURE_MESSAGES,
+  cardOcrFailureKind,
+  type CardOcrFailureKind,
+} from "../card-ocr-failure";
 
 export type ReadCard = (file: File) => Promise<CardFields>;
 
@@ -8,7 +13,7 @@ type Status =
   | { kind: "reading" }
   | { kind: "filled"; fields: (keyof CardFields)[] }
   | { kind: "nothing-new" }
-  | { kind: "failed" };
+  | { kind: "failed"; reason: CardOcrFailureKind };
 
 const FIELD_LABELS: Record<keyof CardFields, string> = {
   name: "名前",
@@ -55,8 +60,9 @@ export function CardOcrPanel({
             : { kind: "nothing-new" },
         );
       },
-      () => {
-        if (id === requestId.current) setStatus({ kind: "failed" });
+      (error: unknown) => {
+        if (id === requestId.current)
+          setStatus({ kind: "failed", reason: cardOcrFailureKind(error) });
       },
     );
   };
@@ -102,7 +108,7 @@ export function CardOcrPanel({
             ? `名刺から${status.fields.map((key) => FIELD_LABELS[key]).join("と")}を入力しました。内容を確かめてください。`
             : "名刺から読み取った候補があります。")}
         {status.kind === "nothing-new" && "名刺から新しく入力できる内容はありませんでした。"}
-        {status.kind === "failed" && "名刺を読み取れませんでした。手で入力してください。"}
+        {status.kind === "failed" && CARD_OCR_FAILURE_MESSAGES[status.reason]}
       </p>
       {pendingSuggestions.map(([key, value]) => (
         <div key={key} className="card-ocr-suggestion">
