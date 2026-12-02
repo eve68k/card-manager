@@ -1,4 +1,4 @@
-name: Refresh Access service token
+name: Keep Cloudflare tokens from expiring
 on:
   schedule:
     - cron: "17 3 * * 1"
@@ -27,3 +27,16 @@ jobs:
           CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN: ${{ secrets.CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
         run: node scripts/refresh-service-token.ts
+
+  check-deploy-token:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Node pinned in mise.toml
+        uses: jdx/mise-action@v5
+      - name: Fail when the deploy API token expires within 30 days
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/check-deploy-token-expiry.ts

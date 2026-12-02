@@ -17,7 +17,7 @@ const workflow = parse(readFileSync(".github/workflows/refresh-service-token.yml
   env: Record<string, string>;
   jobs: Record<string, { steps: Step[] }>;
 };
-const steps = Object.values(workflow.jobs).flatMap((job) => job.steps);
+const steps = workflow.jobs.refresh!.steps;
 
 const HOUR_MS = 60 * 60 * 1000;
 const refreshedAt = new Date("2026-12-07T03:17:00Z");
