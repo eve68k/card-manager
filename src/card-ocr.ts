@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CARD_OCR_MODEL = "@cf/google/gemma-3-12b-it";
+export const CARD_OCR_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
 export const CARD_IMAGE_MAX_EDGE = 1280;
 
@@ -28,16 +28,38 @@ export const CARD_OCR_PROMPT = [
   "読み取れない項目は空文字にしてください。画像が名刺でなければ両方とも空文字にしてください。",
 ].join("\n");
 
-export function cardOcrMessages(image: string) {
-  return [
-    {
-      role: "user",
-      content: [
-        { type: "text", text: CARD_OCR_PROMPT },
-        { type: "image_url", image_url: { url: image } },
-      ],
+export function cardOcrRequest(image: string) {
+  return {
+    messages: [
+      {
+        role: "user" as const,
+        content: [
+          { type: "text" as const, text: CARD_OCR_PROMPT },
+          { type: "image_url" as const, image_url: { url: image } },
+        ],
+      },
+    ],
+    response_format: {
+      type: "json_schema" as const,
+      json_schema: {
+        name: "business_card",
+        schema: {
+          type: "object",
+          properties: { name: { type: "string" }, affiliation: { type: "string" } },
+          required: ["name", "affiliation"],
+        },
+      },
     },
-  ];
+    chat_template_kwargs: { enable_thinking: false },
+    max_tokens: 512,
+    temperature: 0,
+  };
+}
+
+type ChatCompletion = { choices?: { message?: { content?: string | null } }[] };
+
+export function parseCardOcrCompletion(output: ChatCompletion): CardFields | null {
+  return parseCardOcrResponse(output.choices?.[0]?.message?.content);
 }
 
 function normalize(value: string, maxLength: number): string {

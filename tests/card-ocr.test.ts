@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { cardOcrRequestSchema, mergeCardOcr, parseCardOcrResponse } from "../src/card-ocr";
+import {
+  cardOcrRequest,
+  cardOcrRequestSchema,
+  mergeCardOcr,
+  parseCardOcrCompletion,
+  parseCardOcrResponse,
+} from "../src/card-ocr";
 
 describe("parseCardOcrResponse", () => {
   it("モデルの応答に前後の文やコードブロックがあっても、JSON から名前と所属を取り出す", () => {
@@ -74,5 +80,36 @@ describe("cardOcrRequestSchema", () => {
     expect(cardOcrRequestSchema.safeParse({ image: "data:text/html;base64,PGI+" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("cardOcrRequest", () => {
+  it("画像をプロンプトと一緒に送り、思考を止めて JSON だけを返させる", () => {
+    const request = cardOcrRequest("data:image/jpeg;base64,/9j/AA==");
+    expect(request.messages[0]?.content[1]).toEqual({
+      type: "image_url",
+      image_url: { url: "data:image/jpeg;base64,/9j/AA==" },
+    });
+    expect(request.response_format.type).toBe("json_schema");
+    expect(request.chat_template_kwargs.enable_thinking).toBe(false);
+  });
+});
+
+describe("parseCardOcrCompletion", () => {
+  it("Chat Completions 形式の応答の本文から名前と所属を取り出す", () => {
+    const output = {
+      choices: [
+        { message: { content: '{"name": "山田 太郎", "affiliation": "株式会社サンプル"}' } },
+      ],
+    };
+    expect(parseCardOcrCompletion(output)).toEqual({
+      name: "山田 太郎",
+      affiliation: "株式会社サンプル",
+    });
+  });
+
+  it("本文がない応答は読み取れなかったものとする", () => {
+    expect(parseCardOcrCompletion({ choices: [{ message: { content: null } }] })).toBeNull();
+    expect(parseCardOcrCompletion({ choices: [] })).toBeNull();
   });
 });
