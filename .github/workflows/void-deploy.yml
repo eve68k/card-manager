@@ -27,3 +27,5 @@ jobs:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: pnpm exec void deploy --platform cloudflare
+      - name: Fail when the deploy recorded resources that are not committed
+        run: node scripts/check-void-lock.ts

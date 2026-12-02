@@ -21,6 +21,15 @@ export default defineConfig({
     routes: [{ pattern: "card-man.cloud-ae.dev", custom_domain: true }],
     workers_dev: false,
     preview_urls: true,
+    d1_databases: [
+      {
+        binding: "DB",
+        database_name: "card-manager-db",
+        database_id: "f97f0517-e3f5-435b-8dea-307a19cda3b6",
+        migrations_dir: "./db/migrations",
+      },
+    ],
+    kv_namespaces: [{ binding: "KV", id: "37a0349cdb074148a9d55b2ab59c0266" }],
     observability: {
       enabled: true,
       head_sampling_rate: 1,
