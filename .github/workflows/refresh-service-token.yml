@@ -1,0 +1,29 @@
+name: Refresh Access service token
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: refresh-access-service-token
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Node pinned in mise.toml
+        uses: jdx/mise-action@v5
+      - name: Extend the CI service token expiry without changing its client ID or secret
+        env:
+          CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN: ${{ secrets.CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+        run: node scripts/refresh-service-token.ts
