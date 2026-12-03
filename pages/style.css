@@ -661,3 +661,141 @@ footer.detail-actions {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.card-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-heading .card-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.no-card-image {
+  flex: none;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+  color: var(--text-sub);
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+}
+
+.card-image-photo {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.card-image-empty {
+  margin: 0;
+  color: var(--text-sub);
+}
+
+.card-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.card-image-actions label.button[aria-busy="true"] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.attached-card-image {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.attached-card-image img {
+  flex: none;
+  width: 120px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.attached-card-image-body {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.attached-card-image-body .hint {
+  margin: 0;
+}
+
+.attached-card-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-crop {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.card-crop .hint {
+  margin: 0;
+}
+
+.card-crop-stage {
+  position: relative;
+  line-height: 0;
+  user-select: none;
+}
+
+.card-crop-stage img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.card-crop-stage svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  overflow: visible;
+}
+
+.card-crop-shade {
+  fill: rgb(0 0 0 / 45%);
+}
+
+.card-crop-frame {
+  fill: none;
+  stroke: var(--accent);
+}
+
+.card-crop-handle {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.card-crop-hit {
+  fill: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.card-crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}

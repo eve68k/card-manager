@@ -1,27 +1,50 @@
+import { useRef, useState } from "react";
 import { readCardWithServer } from "../../src/card-ocr-client";
+import { cropCardPhoto, loadCardPhoto } from "../../src/card-photo";
+import { AttachedCardImage, useAttachedCardPhoto } from "../../src/components/AttachedCardImage";
 import { CardOcrPanel } from "../../src/components/CardOcrPanel";
-import { ContactFields, emptyContactForm } from "../../src/components/ContactFields";
+import {
+  ContactFields,
+  emptyContactForm,
+  type ContactFormData,
+} from "../../src/components/ContactFields";
 import { PendingButton } from "../../src/components/PendingButton";
 import { DraftFormView, FormErrorBoundary, useDraftForm } from "../../src/draft-form";
 import type { Props } from "./new.server";
 
+type NewContactFormData = ContactFormData & { cardImage: string };
+
+const emptyNewContactForm: NewContactFormData = { ...emptyContactForm, cardImage: "" };
+
 function NewContactForm({ events }: Props) {
-  const draft = useDraftForm("/contacts/new", emptyContactForm);
+  const draft = useDraftForm("/contacts/new", emptyNewContactForm);
   const { form } = draft;
+  const { attached, prepare, recrop, detach } = useAttachedCardPhoto({
+    load: loadCardPhoto,
+    crop: cropCardPhoto,
+    setImage: (image) => form.setData("cardImage", image),
+  });
+  const prepareRef = useRef(prepare);
+  prepareRef.current = prepare;
+  const [readCard] = useState(() => readCardWithServer((file) => prepareRef.current(file)));
+  const setField = <K extends keyof ContactFormData>(key: K, value: ContactFormData[K]) =>
+    form.setData(key, value as NewContactFormData[K]);
 
   return (
     <DraftFormView draft={draft} className="form">
       <CardOcrPanel
         current={{ name: form.data.name, affiliation: form.data.affiliation }}
-        setField={(key, value) => form.setData(key, value)}
-        readCard={readCardWithServer}
+        setField={setField}
+        readCard={readCard}
       />
-      <ContactFields
-        data={form.data}
-        errors={form.errors}
-        setField={(key, value) => form.setData(key, value)}
-        events={events}
+      <AttachedCardImage
+        image={form.data.cardImage}
+        attached={attached}
+        error={form.errors.cardImage}
+        recrop={recrop}
+        detach={detach}
       />
+      <ContactFields data={form.data} errors={form.errors} setField={setField} events={events} />
       <div className="form-actions">
         <PendingButton type="submit" className="button primary" pending={form.pending}>
           登録する

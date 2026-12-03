@@ -24,12 +24,14 @@ const built = {
     },
   ],
   kv_namespaces: [{ binding: "KV", id: "production-kv" }],
+  r2_buckets: [{ binding: "STORAGE", bucket_name: "production-bucket" }],
 };
 
 const resources = {
   databaseName: "card-manager-pr-1",
   databaseId: "pr-db",
   kvId: "pr-kv",
+  bucketName: "card-manager-pr-1",
   migrationsDir: "/work/db/migrations",
 };
 
@@ -42,7 +44,7 @@ describe("previewWranglerConfig", () => {
     });
   });
 
-  it("previewsのD1とKVはPR用のリソースに向け、本番のIDを含めない", () => {
+  it("previewsのD1・KV・R2はPR用のリソースに向け、本番のIDを含めない", () => {
     const { previews } = previewWranglerConfig(built, resources);
     expect(previews).toMatchObject({
       d1_databases: [
@@ -54,13 +56,14 @@ describe("previewWranglerConfig", () => {
         },
       ],
       kv_namespaces: [{ binding: "KV", id: "pr-kv" }],
+      r2_buckets: [{ binding: "STORAGE", bucket_name: "card-manager-pr-1" }],
     });
-    expect(JSON.stringify(previews)).not.toMatch(/production-(db|kv)/);
+    expect(JSON.stringify(previews)).not.toMatch(/production-(db|kv|bucket)/);
   });
 
-  it("マイグレーションがPR用のD1に当たるよう、トップレベルのD1とKVもPR用のリソースに置き換える", () => {
+  it("マイグレーションがPR用のD1に当たるよう、トップレベルのD1・KV・R2もPR用のリソースに置き換える", () => {
     const preview = previewWranglerConfig(built, resources);
-    expect(JSON.stringify(preview)).not.toMatch(/production-(db|kv)/);
+    expect(JSON.stringify(preview)).not.toMatch(/production-(db|kv|bucket)/);
     expect(preview.d1_databases).toMatchObject([{ database_id: "pr-db" }]);
     expect(preview.kv_namespaces).toEqual([{ binding: "KV", id: "pr-kv" }]);
   });
@@ -72,10 +75,10 @@ describe("previewWranglerConfig", () => {
   it("Previewでの扱いを決めていない設定が増えたら、黙って本番と共有せずに失敗する", () => {
     expect(() =>
       previewWranglerConfig(
-        { ...built, r2_buckets: [{ binding: "STORAGE", bucket_name: "prod" }] },
+        { ...built, queues: { producers: [{ binding: "QUEUE_JOBS", queue: "prod" }] } },
         resources,
       ),
-    ).toThrow("r2_buckets");
+    ).toThrow("queues");
   });
 
   it("D1やKVが複数になったら、PR用のリソースを1つずつしか作らないので失敗する", () => {

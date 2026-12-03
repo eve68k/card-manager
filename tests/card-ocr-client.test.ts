@@ -19,11 +19,12 @@ function respond(response: Response) {
 }
 
 describe("requestCardOcr", () => {
-  it("読み取れた名前と所属を返す", async () => {
+  it("読み取れた名前と所属を返し、四隅が無ければ null にする", async () => {
     const send = respond(Response.json({ name: "山田 太郎", affiliation: "株式会社サンプル" }));
     await expect(requestCardOcr(image, send)).resolves.toEqual({
       name: "山田 太郎",
       affiliation: "株式会社サンプル",
+      corners: null,
     });
   });
 
@@ -61,11 +62,40 @@ describe("requestCardOcr", () => {
 });
 
 describe("readCardWithServer", () => {
-  it("端末で写真を縮小できなければ、サーバーに送らず image の失敗にする", async () => {
-    const send = vi.spyOn(globalThis, "fetch");
-    const file = new File(["not an image"], "card.jpg", { type: "image/jpeg" });
-    expect(await failureOf(readCardWithServer(file))).toBe("image");
+  const file = new File(["x"], "card.jpg", { type: "image/jpeg" });
+
+  it("端末で写真を読み込めなければ、サーバーに送らず image の失敗にする", async () => {
+    const send = vi.fn<typeof fetch>();
+    const prepare = async () => {
+      throw new Error("decode");
+    };
+    expect(await failureOf(readCardWithServer(prepare, send)(file))).toBe("image");
     expect(send).not.toHaveBeenCalled();
-    send.mockRestore();
+  });
+
+  it("写真を送って、名前と所属を返し、四隅は写真の大きさに対する割合で渡す", async () => {
+    const located = vi.fn();
+    const corners = [
+      { x: 0.1, y: 0.2 },
+      { x: 0.9, y: 0.2 },
+      { x: 0.9, y: 0.8 },
+      { x: 0.1, y: 0.8 },
+    ];
+    const send = respond(Response.json({ name: "山田 太郎", affiliation: "", corners }));
+
+    const fields = await readCardWithServer(async () => ({ image, located }), send)(file);
+
+    expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toEqual({ image });
+    expect(fields).toEqual({ name: "山田 太郎", affiliation: "" });
+    expect(located).toHaveBeenCalledWith(corners);
+  });
+
+  it("読み取りに失敗したら、四隅は無いものとして知らせる", async () => {
+    const located = vi.fn();
+    const send = respond(new Response(null, { status: 502 }));
+    expect(await failureOf(readCardWithServer(async () => ({ image, located }), send)(file))).toBe(
+      "service",
+    );
+    expect(located).toHaveBeenCalledWith(null);
   });
 });

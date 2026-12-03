@@ -1,22 +1,12 @@
-import { CARD_IMAGE_MAX_EDGE, parseCardOcrResponse, type CardFields } from "./card-ocr";
+import type { Quad } from "./card-crop";
+import { parseCardOcrResponse, type CardReading } from "./card-ocr";
 import { CardOcrFailure, cardOcrFailureFromStatus } from "./card-ocr-failure";
 import type { ReadCard } from "./components/CardOcrPanel";
-
-async function shrinkToJpeg(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, CARD_IMAGE_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.85);
-}
 
 export async function requestCardOcr(
   image: string,
   send: typeof fetch = fetch,
-): Promise<CardFields> {
+): Promise<CardReading> {
   let response: Response;
   try {
     response = await send("/api/card-ocr", {
@@ -35,17 +25,32 @@ export async function requestCardOcr(
   } catch (cause) {
     throw new CardOcrFailure("service", { cause });
   }
-  const fields = parseCardOcrResponse(body);
-  if (!fields) throw new CardOcrFailure("unreadable");
-  return fields;
+  const reading = parseCardOcrResponse(body, 1);
+  if (!reading) throw new CardOcrFailure("unreadable");
+  return reading;
 }
 
-export const readCardWithServer: ReadCard = async (file) => {
-  let image: string;
-  try {
-    image = await shrinkToJpeg(file);
-  } catch (cause) {
-    throw new CardOcrFailure("image", { cause });
-  }
-  return requestCardOcr(image);
-};
+export type PreparedCard = { image: string; located: (corners: Quad | null) => void };
+
+export function readCardWithServer(
+  prepare: (file: File) => Promise<PreparedCard>,
+  send: typeof fetch = fetch,
+): ReadCard {
+  return async (file) => {
+    let prepared: PreparedCard;
+    try {
+      prepared = await prepare(file);
+    } catch (cause) {
+      throw new CardOcrFailure("image", { cause });
+    }
+    let reading: CardReading;
+    try {
+      reading = await requestCardOcr(prepared.image, send);
+    } catch (error) {
+      prepared.located(null);
+      throw error;
+    }
+    prepared.located(reading.corners);
+    return { name: reading.name, affiliation: reading.affiliation };
+  };
+}

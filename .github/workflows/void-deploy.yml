@@ -21,6 +21,15 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
+      - name: Ensure the production R2 bucket, because void deploy reuses a bucket named in void.config.ts without creating it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
+          BUCKET: card-manager-card-images
+        run: |
+          if ! pnpm exec wrangler r2 bucket info "$BUCKET" --json > /dev/null; then
+            pnpm exec wrangler r2 bucket create "$BUCKET"
+          fi
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

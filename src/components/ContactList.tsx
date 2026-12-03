@@ -5,6 +5,7 @@ type Contact = {
   id: number;
   name: string;
   affiliation: string;
+  hasCardImage: boolean;
   tags: string[];
   events: string[];
 };
@@ -19,7 +20,10 @@ export function ContactList({ contacts }: { contacts: readonly Contact[] }) {
             className="card"
             prefetch
           >
-            <span className="card-title">{contact.name}</span>
+            <span className="card-heading">
+              <span className="card-title">{contact.name}</span>
+              {!contact.hasCardImage && <span className="no-card-image">名刺なし</span>}
+            </span>
             {contact.affiliation && <span className="card-sub">{contact.affiliation}</span>}
             {contact.events.length > 0 && (
               <span className="card-meta">

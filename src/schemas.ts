@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cardImageSchema } from "./card-image";
 import { SOCIAL_SERVICE_IDS } from "./social";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,6 +31,12 @@ export const contactInputSchema = z.object({
 });
 
 export type ContactInput = z.infer<typeof contactInputSchema>;
+
+export const newContactInputSchema = contactInputSchema.extend({
+  cardImage: z.union([z.literal("").transform(() => null), cardImageSchema]),
+});
+
+export type NewContactInput = z.infer<typeof newContactInputSchema>;
 
 export const eventInputSchema = z
   .object({

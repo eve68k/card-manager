@@ -30,6 +30,7 @@ export default defineConfig({
       },
     ],
     kv_namespaces: [{ binding: "KV", id: "37a0349cdb074148a9d55b2ab59c0266" }],
+    r2_buckets: [{ binding: "STORAGE", bucket_name: "card-manager-card-images" }],
     observability: {
       enabled: true,
       head_sampling_rate: 1,

@@ -5,12 +5,14 @@ type Binding = { binding: string; [key: string]: unknown };
 type WranglerConfig = Record<string, unknown> & {
   d1_databases?: Binding[];
   kv_namespaces?: Binding[];
+  r2_buckets?: Binding[];
 };
 
 export type PreviewResources = {
   databaseName: string;
   databaseId: string;
   kvId: string;
+  bucketName: string;
   migrationsDir: string;
 };
 
@@ -29,7 +31,7 @@ const IGNORED_BY_PREVIEW = new Set([
 
 const COPIED_TO_PREVIEW = new Set(["observability", "ai"]);
 
-const REPLACED_FOR_PREVIEW = new Set(["d1_databases", "kv_namespaces"]);
+const REPLACED_FOR_PREVIEW = new Set(["d1_databases", "kv_namespaces", "r2_buckets"]);
 
 const PRODUCTION_ONLY = new Set(["routes"]);
 
@@ -72,6 +74,8 @@ export function previewWranglerConfig(
     },
   ];
   const kv_namespaces = [{ ...kv, id: resources.kvId }];
+  const r2 = singleBinding(config.r2_buckets, "r2_buckets");
+  const r2_buckets = [{ ...r2, bucket_name: resources.bucketName }];
   const copied = Object.fromEntries(
     Object.entries(config).filter(([key]) => COPIED_TO_PREVIEW.has(key)),
   );
@@ -82,7 +86,8 @@ export function previewWranglerConfig(
     ...withoutProductionOnly,
     d1_databases,
     kv_namespaces,
-    previews: { ...copied, d1_databases, kv_namespaces },
+    r2_buckets,
+    previews: { ...copied, d1_databases, kv_namespaces, r2_buckets },
   };
 }
 
@@ -94,6 +99,7 @@ function main(): void {
       "database-name": { type: "string" },
       "database-id": { type: "string" },
       "kv-id": { type: "string" },
+      "bucket-name": { type: "string" },
       "migrations-dir": { type: "string" },
     },
   });
@@ -107,6 +113,7 @@ function main(): void {
     databaseName: required("database-name"),
     databaseId: required("database-id"),
     kvId: required("kv-id"),
+    bucketName: required("bucket-name"),
     migrationsDir: required("migrations-dir"),
   });
   writeFileSync(required("output"), `${JSON.stringify(preview, null, 2)}\n`);

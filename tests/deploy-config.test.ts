@@ -111,13 +111,16 @@ describe("Cloudflareへのデプロイ設定", () => {
     expect(previewWorkflow.env.WORKER_NAME).toBe(cloudflare.name);
   });
 
-  it("Previewの削除に失敗しても、PR用のD1とKVの削除は続けて実行する", () => {
+  it("Previewの削除に失敗しても、PR用のD1・KV・R2の削除は続けて実行する", () => {
     const steps = previewWorkflow.jobs.cleanup.steps;
     const deletePreview = steps.find((s) => s.run?.includes("wrangler preview delete"));
     const later = steps.filter(
-      (s) => s.run?.includes("d1 delete") || s.run?.includes("kv namespace delete"),
+      (s) =>
+        s.run?.includes("d1 delete") ||
+        s.run?.includes("kv namespace delete") ||
+        s.run?.includes("r2 bucket delete"),
     );
-    expect(later).toHaveLength(2);
+    expect(later).toHaveLength(3);
     for (const step of later) {
       expect(step.if).toContain("!cancelled()");
       expect(step.if).toContain(`steps.${deletePreview?.id}.outcome != 'skipped'`);
@@ -134,6 +137,34 @@ describe("Cloudflareへのデプロイ設定", () => {
       "card-manager-pr-${{ github.event.pull_request.number || inputs.pr_number }}",
     );
     expect(previewWorkflow.env.PREVIEW_KV).toBe(previewWorkflow.env.PREVIEW_DB);
+    expect(previewWorkflow.env.PREVIEW_BUCKET).toBe(previewWorkflow.env.PREVIEW_DB);
+  });
+
+  it("R2のバケットは空でないと消せないので、PR用のD1が残っているうちに名刺画像を消してからバケットを消す", () => {
+    const steps = previewWorkflow.jobs.cleanup.steps;
+    expect(runsAfter(steps, "r2 bucket delete", "wrangler d1 delete")).toBe(true);
+    const bucketStep = steps.find((s) => s.run?.includes("r2 bucket delete"))?.run ?? "";
+    expect(bucketStep.indexOf("r2 object delete")).toBeLessThan(
+      bucketStep.indexOf("r2 bucket delete"),
+    );
+    expect(bucketStep).toContain("FROM contact_card_images");
+  });
+
+  it("本番の名刺画像は、バインディング名STORAGEで名前を固定したR2バケットに置く", () => {
+    expect(cloudflare.r2_buckets).toEqual([
+      { binding: "STORAGE", bucket_name: "card-manager-card-images" },
+    ]);
+  });
+
+  it("void deployは設定に書いたR2バケットを作らないので、本番deployの前に同じ名前のバケットを用意する", () => {
+    const deploy = parse(readFileSync(".github/workflows/void-deploy.yml", "utf8")) as {
+      jobs: { deploy: { steps: (Step & { env?: Record<string, string> })[] } };
+    };
+    const steps = deploy.jobs.deploy.steps;
+    const ensure = steps.find((s) => s.run?.includes("r2 bucket create"));
+    expect(ensure?.env?.BUCKET).toBe(cloudflare.r2_buckets?.[0]?.bucket_name);
+    expect(ensure?.env?.CLOUDFLARE_ACCOUNT_ID).toBe(cloudflare.account_id);
+    expect(runsAfter(steps, "r2 bucket create", "void deploy")).toBe(true);
   });
 
   it("手で後片付けを実行しても、開いているPRのリソースは消さない", () => {
