@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { readCardWithServer } from "../../src/card-ocr-client";
-import { AttachedCardImage } from "../../src/components/AttachedCardImage";
+import { autoCropCard, cropCardPhoto, initialQuad, type CardPhoto } from "../../src/card-photo";
+import { AttachedCardImage, type AttachedPhoto } from "../../src/components/AttachedCardImage";
 import { CardOcrPanel } from "../../src/components/CardOcrPanel";
 import {
   ContactFields,
@@ -18,10 +19,16 @@ const emptyNewContactForm: NewContactFormData = { ...emptyContactForm, cardImage
 function NewContactForm({ events }: Props) {
   const draft = useDraftForm("/contacts/new", emptyNewContactForm);
   const { form } = draft;
+  const [attached, setAttached] = useState<AttachedPhoto<CardPhoto> | null>(null);
   const setData = useRef(form.setData);
   setData.current = form.setData;
   const [readCard] = useState(() =>
-    readCardWithServer((image) => setData.current("cardImage", image)),
+    readCardWithServer(async (file) => {
+      const { photo, image } = await autoCropCard(file);
+      setAttached({ photo, quad: initialQuad(photo) });
+      setData.current("cardImage", image);
+      return image;
+    }),
   );
   const setField = <K extends keyof ContactFormData>(key: K, value: ContactFormData[K]) =>
     form.setData(key, value as NewContactFormData[K]);
@@ -35,8 +42,17 @@ function NewContactForm({ events }: Props) {
       />
       <AttachedCardImage
         image={form.data.cardImage}
+        attached={attached}
         error={form.errors.cardImage}
-        detach={() => form.setData("cardImage", "")}
+        recrop={(quad) => {
+          if (!attached) return;
+          setAttached({ ...attached, quad });
+          form.setData("cardImage", cropCardPhoto(attached.photo, quad));
+        }}
+        detach={() => {
+          setAttached(null);
+          form.setData("cardImage", "");
+        }}
       />
       <ContactFields data={form.data} errors={form.errors} setField={setField} events={events} />
       <div className="form-actions">

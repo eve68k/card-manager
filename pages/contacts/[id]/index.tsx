@@ -1,6 +1,6 @@
 import { action, Link } from "@void/react";
 import { routeUrl } from "void/routes";
-import { shrinkToJpeg } from "../../../src/card-ocr-client";
+import { cropCardPhoto, loadCardPhoto } from "../../../src/card-photo";
 import { CardImageSection } from "../../../src/components/CardImageSection";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
 import { usesUnavatar } from "../../../src/avatar";
@@ -32,7 +32,8 @@ export default function ContactPage({ contact }: Props) {
       <CardImageSection
         src={contact.cardImageUrl}
         alt={`${contact.name} の名刺`}
-        shrink={shrinkToJpeg}
+        load={loadCardPhoto}
+        crop={cropCardPhoto}
         save={(image) =>
           action("/contacts/[id]?saveCardImage", { params: actionParams, data: { image } })
         }

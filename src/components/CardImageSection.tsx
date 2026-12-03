@@ -1,6 +1,8 @@
 import { isVoidActionError, type ActionResult } from "@void/react";
 import { useState } from "react";
+import type { Quad } from "../card-crop";
 import { usePendingTask } from "../pending";
+import { CardCropEditor, type CropPhoto } from "./CardCropEditor";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { Spinner } from "./PendingButton";
 
@@ -26,35 +28,70 @@ async function failureMessage(
   }
 }
 
-export function CardImageSection({
+export function CardImageSection<P extends CropPhoto>({
   src,
   alt,
-  shrink,
+  load,
+  crop,
   save,
   remove,
 }: {
   src: string | null;
   alt: string;
-  shrink: (file: File) => Promise<string>;
+  load: (file: File) => Promise<P>;
+  crop: (photo: P, quad: Quad) => string;
   save: (image: string) => Promise<ActionResult>;
   remove: () => Promise<ActionResult>;
 }) {
-  const upload = usePendingTask<"upload">();
+  const upload = usePendingTask<"load" | "save">();
   const [error, setError] = useState<string | null>(null);
-  const uploading = upload.isPending("upload");
+  const [photo, setPhoto] = useState<P | null>(null);
+  const uploading = upload.pendingKey !== null;
 
   const start = (file: File) =>
-    upload.run("upload", async () => {
+    upload.run("load", async () => {
+      setError(null);
+      try {
+        setPhoto(await load(file));
+      } catch {
+        setError(CARD_IMAGE_MESSAGES.image);
+      }
+    });
+
+  const confirm = (current: P, quad: Quad) =>
+    upload.run("save", async () => {
       setError(null);
       let image: string;
       try {
-        image = await shrink(file);
+        image = crop(current, quad);
       } catch {
         setError(CARD_IMAGE_MESSAGES.image);
         return;
       }
-      setError(await failureMessage(CARD_IMAGE_MESSAGES.save, () => save(image)));
+      const message = await failureMessage(CARD_IMAGE_MESSAGES.save, () => save(image));
+      setError(message);
+      if (message === null) setPhoto(null);
     });
+
+  if (photo) {
+    return (
+      <section className="detail-section card-image">
+        <h2>名刺</h2>
+        <CardCropEditor
+          photo={photo}
+          confirmLabel="切り抜いて保存"
+          pending={upload.isPending("save")}
+          onConfirm={(quad) => void confirm(photo, quad)}
+          onCancel={() => setPhoto(null)}
+        />
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="detail-section card-image">

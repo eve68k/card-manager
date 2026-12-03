@@ -733,3 +733,69 @@ footer.detail-actions {
 .attached-card-image-body .hint {
   margin: 0;
 }
+
+.attached-card-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-crop {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.card-crop .hint {
+  margin: 0;
+}
+
+.card-crop-stage {
+  position: relative;
+  line-height: 0;
+  user-select: none;
+}
+
+.card-crop-stage img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.card-crop-stage svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  overflow: visible;
+}
+
+.card-crop-shade {
+  fill: rgb(0 0 0 / 45%);
+}
+
+.card-crop-frame {
+  fill: none;
+  stroke: var(--accent);
+}
+
+.card-crop-handle {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.card-crop-hit {
+  fill: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.card-crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}

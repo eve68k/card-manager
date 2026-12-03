@@ -2,6 +2,18 @@ import type { ActionResult } from "@void/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { act, click, render } from "./dom";
 import { CARD_IMAGE_MESSAGES, CardImageSection } from "../src/components/CardImageSection";
+import { CARD_CROP_HINTS, type CropPhoto } from "../src/components/CardCropEditor";
+
+const photo: CropPhoto = {
+  url: "data:image/jpeg;base64,/9j/AA==",
+  size: { width: 400, height: 300 },
+  detected: [
+    { x: 40, y: 30 },
+    { x: 360, y: 40 },
+    { x: 350, y: 260 },
+    { x: 50, y: 250 },
+  ],
+};
 
 const image = "data:image/jpeg;base64,/9j/AA==";
 
@@ -15,7 +27,8 @@ async function mount(props: Partial<Parameters<typeof CardImageSection>[0]> = {}
     <CardImageSection
       src={null}
       alt="山田 花子 の名刺"
-      shrink={async () => image}
+      load={async () => photo}
+      crop={() => image}
       save={async () => ({ ok: true, pageData: undefined })}
       remove={async () => ({ ok: true, pageData: undefined })}
       {...props}
@@ -51,19 +64,51 @@ describe("CardImageSection", () => {
     expect(container.textContent).toContain("画像を削除");
   });
 
-  it("撮った写真を縮小してから保存する", async () => {
+  it("撮った写真はすぐに保存せず、自動で合わせた切り抜き枠を見せる", async () => {
     const save = vi.fn(async () => ({ ok: true, pageData: undefined }) as ActionResult);
     const { container } = await mount({ save });
     await choosePhoto(container);
-    expect(save).toHaveBeenCalledWith(image);
-    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    expect(container.textContent).toContain(CARD_CROP_HINTS.detected);
+    expect(container.querySelector("polygon")?.getAttribute("points")).toBe(
+      "40,30 360,40 350,260 50,250",
+    );
   });
 
-  it("写真を縮小できなければ、保存せずに理由を示す", async () => {
+  it("切り抜き枠を確かめてから、その枠で切り抜いた画像を保存する", async () => {
+    const save = vi.fn(async () => ({ ok: true, pageData: undefined }) as ActionResult);
+    const crop = vi.fn(() => image);
+    const { container, button } = await mount({ save, crop });
+    await choosePhoto(container);
+    await click(button("切り抜いて保存"));
+    expect(crop).toHaveBeenCalledWith(photo, photo.detected);
+    expect(save).toHaveBeenCalledWith(image);
+    expect(container.querySelector("polygon")).toBeNull();
+  });
+
+  it("名刺の枠を見つけられなければ、写真全体を枠にして手で合わせてもらう", async () => {
+    const { container } = await mount({ load: async () => ({ ...photo, detected: null }) });
+    await choosePhoto(container);
+    expect(container.textContent).toContain(CARD_CROP_HINTS.notDetected);
+    expect(container.querySelector("polygon")?.getAttribute("points")).toBe(
+      "0,0 400,0 400,300 0,300",
+    );
+  });
+
+  it("切り抜きをやめたら、何も保存せずに元の表示へ戻る", async () => {
+    const save = vi.fn(async () => ({ ok: true, pageData: undefined }) as ActionResult);
+    const { container, button } = await mount({ save });
+    await choosePhoto(container);
+    await click(button("やめる"));
+    expect(save).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("名刺の画像はまだありません");
+  });
+
+  it("写真を読み込めなければ、保存せずに理由を示す", async () => {
     const save = vi.fn(async () => ({ ok: true, pageData: undefined }) as ActionResult);
     const { container } = await mount({
       save,
-      shrink: async () => {
+      load: async () => {
         throw new Error("decode");
       },
     });
@@ -72,23 +117,26 @@ describe("CardImageSection", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(CARD_IMAGE_MESSAGES.image);
   });
 
-  it("保存が断られたら、サーバーが返した理由を示す", async () => {
-    const { container } = await mount({
+  it("保存が断られたら、切り抜き枠を残したままサーバーが返した理由を示す", async () => {
+    const { container, button } = await mount({
       save: async () => failed("名刺の画像を読み込めませんでした"),
     });
     await choosePhoto(container);
+    await click(button("切り抜いて保存"));
+    expect(container.querySelector("polygon")).not.toBeNull();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       `${CARD_IMAGE_MESSAGES.save}名刺の画像を読み込めませんでした`,
     );
   });
 
   it("通信できずに保存できなければ、やり直しを促す", async () => {
-    const { container } = await mount({
+    const { container, button } = await mount({
       save: async () => {
         throw new TypeError("Failed to fetch");
       },
     });
     await choosePhoto(container);
+    await click(button("切り抜いて保存"));
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       `${CARD_IMAGE_MESSAGES.save}${CARD_IMAGE_MESSAGES.retry}`,
     );
