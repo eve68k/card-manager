@@ -156,6 +156,17 @@ describe("Cloudflareへのデプロイ設定", () => {
     ]);
   });
 
+  it("void deployは設定に書いたR2バケットを作らないので、本番deployの前に同じ名前のバケットを用意する", () => {
+    const deploy = parse(readFileSync(".github/workflows/void-deploy.yml", "utf8")) as {
+      jobs: { deploy: { steps: (Step & { env?: Record<string, string> })[] } };
+    };
+    const steps = deploy.jobs.deploy.steps;
+    const ensure = steps.find((s) => s.run?.includes("r2 bucket create"));
+    expect(ensure?.env?.BUCKET).toBe(cloudflare.r2_buckets?.[0]?.bucket_name);
+    expect(ensure?.env?.CLOUDFLARE_ACCOUNT_ID).toBe(cloudflare.account_id);
+    expect(runsAfter(steps, "r2 bucket create", "void deploy")).toBe(true);
+  });
+
   it("手で後片付けを実行しても、開いているPRのリソースは消さない", () => {
     const [guard] = previewWorkflow.jobs.cleanup.steps;
     expect(guard?.if).toBe("github.event_name == 'workflow_dispatch'");
