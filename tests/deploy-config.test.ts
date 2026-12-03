@@ -6,7 +6,7 @@ import config from "../void.config";
 const cloudflare = config.cloudflare ?? {};
 const previewWorkflow = parse(readFileSync(".github/workflows/preview.yml", "utf8")) as {
   env: Record<string, string>;
-  jobs: { deploy: { steps: Step[] } };
+  jobs: { deploy: { steps: Step[] }; cleanup: { steps: Step[] } };
 };
 
 type Step = { name?: string; run?: string };
@@ -92,12 +92,26 @@ describe("Cloudflareへのデプロイ設定", () => {
     expect(runsAfter(workflowSteps("ci.yml", "check"), "pnpm build", LOCK_CHECK)).toBe(true);
   });
 
-  it("PRのプレビューは、固定した本番のKVとD1をPR用のものに置き換える", () => {
-    const script = previewWorkflow.jobs.deploy.steps.map((step) => step.run ?? "").join("\n");
-    const bindings = [...(cloudflare.kv_namespaces ?? []), ...(cloudflare.d1_databases ?? [])].map(
-      (entry) => entry.binding,
+  it("PRのプレビューはWorkers Previewsで作り、PR番号の名前で更新・削除する", () => {
+    const deploy = previewWorkflow.jobs.deploy.steps.map((step) => step.run ?? "").join("\n");
+    const cleanup = previewWorkflow.jobs.cleanup.steps.map((step) => step.run ?? "").join("\n");
+    expect(previewWorkflow.env.PREVIEW_NAME).toBe("pr-${{ github.event.pull_request.number }}");
+    expect(deploy).toMatch(/wrangler preview\s+\\/);
+    expect(deploy).toContain('--name "$PREVIEW_NAME"');
+    expect(deploy).not.toContain("versions upload");
+    expect(cleanup).toContain('wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation');
+  });
+
+  it("PRのプレビューは、ビルドしたwrangler.jsonをPR用のリソースに向けた設定でマイグレーションとデプロイをする", () => {
+    const steps = previewWorkflow.jobs.deploy.steps;
+    const config = "-c dist/ssr/wrangler.preview.json";
+    expect(runsAfter(steps, "node scripts/preview-wrangler-config.ts", "d1 migrations apply")).toBe(
+      true,
     );
-    expect(bindings.length).toBeGreaterThan(0);
-    for (const binding of bindings) expect(script).toContain(`.binding == "${binding}"`);
+    expect(runsAfter(steps, "d1 migrations apply", "wrangler preview")).toBe(true);
+    for (const step of steps.filter((s) => s.run?.includes("wrangler preview"))) {
+      expect(step.run).toContain(config);
+    }
+    expect(steps.find((s) => s.run?.includes("d1 migrations apply"))?.run).toContain(config);
   });
 });
