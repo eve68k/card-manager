@@ -3,6 +3,8 @@ import {
   actionClass,
   DEFAULT_R2_USAGE_THRESHOLDS,
   R2_FREE_TIER,
+  R2_UPLOADS_BLOCKED_MESSAGE,
+  r2UsageNotices,
   uploadsBlocked,
   usageLevel,
   type R2Usage,
@@ -15,7 +17,6 @@ const empty: R2Usage = { storageBytes: 0, classAOperations: 0, classBOperations:
 function snapshot(overrides: Partial<R2UsageSnapshot> = {}): R2UsageSnapshot {
   return {
     checkedAt: "2026-12-03T06:23:00.000Z",
-    level: "block",
     usage: { ...empty, classAOperations: R2_FREE_TIER.classAOperations },
     thresholds,
     ...overrides,
@@ -70,18 +71,19 @@ describe("usageLevel", () => {
 describe("uploadsBlocked", () => {
   const now = new Date("2026-12-03T07:00:00Z");
 
-  it("同じ月にblockと記録されていれば保存を止める", () => {
+  it("同じ月の記録が停止の割合に達していれば保存を止める", () => {
     expect(uploadsBlocked(snapshot(), now)).toBe(true);
   });
 
-  it("okやwarnでは保存を止めない", () => {
-    expect(uploadsBlocked(snapshot({ level: "ok" }), now)).toBe(false);
-    expect(uploadsBlocked(snapshot({ level: "warn" }), now)).toBe(false);
+  it("停止の割合に届かなければ保存を止めない", () => {
+    expect(uploadsBlocked(snapshot({ usage: empty }), now)).toBe(false);
+    const warn = snapshot({ usage: { ...empty, classAOperations: 900_000 } });
+    expect(uploadsBlocked(warn, now)).toBe(false);
   });
 
   it("記録が無い・壊れているときは保存を止めない", () => {
     expect(uploadsBlocked(null, now)).toBe(false);
-    expect(uploadsBlocked({ level: "block" }, now)).toBe(false);
+    expect(uploadsBlocked({ usage: empty }, now)).toBe(false);
   });
 
   it("操作数で止めた記録は、月が替われば無料枠が戻るので止めない", () => {
@@ -91,5 +93,42 @@ describe("uploadsBlocked", () => {
   it("ストレージで止めた記録は、月が替わっても容量は減らないので止めたままにする", () => {
     const full = snapshot({ usage: { ...empty, storageBytes: R2_FREE_TIER.storageBytes } });
     expect(uploadsBlocked(full, new Date("2027-01-01T00:00:00Z"))).toBe(true);
+  });
+});
+
+describe("r2UsageNotices", () => {
+  const now = new Date("2026-12-03T07:00:00Z");
+  const fresh = snapshot({ usage: empty });
+
+  it("記録が新しく、使用量に余裕があれば何も表示しない", () => {
+    expect(r2UsageNotices(fresh, now)).toEqual([]);
+  });
+
+  it("記録が無い・壊れているときは、Cronが動いていない可能性を知らせる", () => {
+    expect(r2UsageNotices(null, now)).toEqual([expect.stringContaining("記録がありません")]);
+    expect(r2UsageNotices({ usage: empty }, now)).toEqual([expect.stringContaining("Cron")]);
+  });
+
+  it("記録が24時間より古ければ、最終確認の日時とともにCronの失敗を疑うよう知らせる", () => {
+    const old = { ...fresh, checkedAt: "2026-12-02T06:59:00.000Z" };
+    expect(r2UsageNotices(old, now)).toEqual([expect.stringContaining("2026-12-02 06:59 UTC")]);
+    const justInTime = { ...fresh, checkedAt: "2026-12-02T07:00:00.000Z" };
+    expect(r2UsageNotices(justInTime, now)).toEqual([]);
+  });
+
+  it("警告の割合に達したら、使用率と保存を止める割合を知らせる", () => {
+    const usage = { ...empty, classAOperations: 853_000 };
+    expect(r2UsageNotices(snapshot({ usage }), now)).toEqual([
+      "R2 の使用量が無料枠の 85% に達しました。95% に達すると名刺の画像の保存を止めます。",
+    ]);
+  });
+
+  it("停止の割合に達したら、保存を止めていることを知らせる", () => {
+    expect(r2UsageNotices(snapshot(), now)).toEqual([R2_UPLOADS_BLOCKED_MESSAGE]);
+  });
+
+  it("古い記録で使用量も多ければ、両方を知らせる", () => {
+    const old = snapshot({ checkedAt: "2026-12-01T00:00:00.000Z" });
+    expect(r2UsageNotices(old, now)).toHaveLength(2);
   });
 });

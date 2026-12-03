@@ -1,14 +1,14 @@
+import { z } from "zod";
 import {
   actionClass,
   DEFAULT_R2_USAGE_THRESHOLDS,
-  R2_USAGE_KV_KEY,
   usageLevel,
   usageRatios,
   type R2Usage,
   type R2UsageMetric,
   type R2UsageSnapshot,
   type R2UsageThresholds,
-} from "../src/r2-usage.ts";
+} from "./r2-usage";
 
 const API = "https://api.cloudflare.com/client/v4";
 
@@ -87,7 +87,7 @@ function parseRatio(name: string, raw: string | undefined, fallback: number): nu
   return value;
 }
 
-export function thresholdsFromEnv(env: Record<string, string | undefined>): R2UsageThresholds {
+export function thresholdsFromVars(env: Record<string, string | undefined>): R2UsageThresholds {
   const warnRatio = parseRatio(
     "R2_WARN_RATIO",
     env.R2_WARN_RATIO,
@@ -111,7 +111,7 @@ export function usageSnapshot(
   thresholds: R2UsageThresholds,
   now: Date,
 ): R2UsageSnapshot {
-  return { checkedAt: now.toISOString(), level: usageLevel(usage, thresholds), usage, thresholds };
+  return { checkedAt: now.toISOString(), usage, thresholds };
 }
 
 export function usageReport(snapshot: R2UsageSnapshot): string[] {
@@ -120,17 +120,6 @@ export function usageReport(snapshot: R2UsageSnapshot): string[] {
     (metric) =>
       `${METRIC_LABELS[metric]}: ${snapshot.usage[metric]} (無料枠の ${(ratios[metric] * 100).toFixed(1)}%)`,
   );
-}
-
-export function usageProblem(snapshot: R2UsageSnapshot): string | null {
-  const { warnRatio, blockRatio } = snapshot.thresholds;
-  if (snapshot.level === "block") {
-    return `R2 の使用量が無料枠の ${blockRatio * 100}% に達したため、名刺の画像の保存を止めました。不要な画像を消すか、翌月まで待ってください`;
-  }
-  if (snapshot.level === "warn") {
-    return `R2 の使用量が無料枠の ${warnRatio * 100}% に達しました。${blockRatio * 100}% に達すると名刺の画像の保存を止めます`;
-  }
-  return null;
 }
 
 async function cloudflareRequest(
@@ -175,45 +164,39 @@ export async function fetchR2Usage(
   return usageFromResponse((await response.json()) as R2UsageResponse);
 }
 
-export async function storeSnapshot(
-  apiToken: string,
-  accountId: string,
-  namespaceId: string,
-  snapshot: R2UsageSnapshot,
-  fetchImpl: Fetch = fetch,
-): Promise<void> {
-  await cloudflareRequest(
-    fetchImpl,
-    apiToken,
-    `${API}/accounts/${accountId}/storage/kv/namespaces/${namespaceId}/values/${R2_USAGE_KV_KEY}`,
-    "PUT",
-    "text/plain",
-    JSON.stringify(snapshot),
-  );
-}
+const workerVarsSchema = z.object({
+  CLOUDFLARE_ACCOUNT_ID: z.string().regex(/^[0-9a-f]{32}$/u),
+  R2_WARN_RATIO: z.string().optional(),
+  R2_BLOCK_RATIO: z.string().optional(),
+});
 
-function requiredEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`環境変数 ${name} がありません`);
-  return value;
-}
+export type R2UsageCheck = {
+  apiToken: string | undefined;
+  vars: Record<string, unknown>;
+  now: Date;
+  save: (snapshot: R2UsageSnapshot) => Promise<void>;
+  fetchImpl?: Fetch;
+};
 
-async function main(): Promise<void> {
-  const apiToken = requiredEnv("CLOUDFLARE_API_TOKEN");
-  const accountId = requiredEnv("CLOUDFLARE_ACCOUNT_ID");
-  const thresholds = thresholdsFromEnv(process.env);
-  const now = new Date();
-  const usage = await fetchR2Usage(apiToken, accountId, now);
+export async function recordR2Usage({
+  apiToken,
+  vars,
+  now,
+  save,
+  fetchImpl = fetch,
+}: R2UsageCheck): Promise<R2UsageSnapshot> {
+  if (!apiToken) {
+    throw new Error(
+      "Worker の Secret CLOUDFLARE_ANALYTICS_API_TOKEN が無いため、R2 の使用量を確かめられません",
+    );
+  }
+  const parsed = workerVarsSchema.safeParse(vars);
+  if (!parsed.success) {
+    throw new Error(`Worker の変数が不正です: ${z.prettifyError(parsed.error)}`);
+  }
+  const thresholds = thresholdsFromVars(parsed.data);
+  const usage = await fetchR2Usage(apiToken, parsed.data.CLOUDFLARE_ACCOUNT_ID, now, fetchImpl);
   const snapshot = usageSnapshot(usage, thresholds, now);
-  await storeSnapshot(apiToken, accountId, requiredEnv("KV_NAMESPACE_ID"), snapshot);
-  for (const line of usageReport(snapshot)) console.log(line);
-  const problem = usageProblem(snapshot);
-  if (problem) throw new Error(problem);
-}
-
-if (import.meta.main) {
-  main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
-    process.exitCode = 1;
-  });
+  await save(snapshot);
+  return snapshot;
 }

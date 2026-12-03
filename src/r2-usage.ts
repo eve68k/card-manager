@@ -48,7 +48,6 @@ export type R2UsageLevel = "ok" | "warn" | "block";
 
 export const r2UsageSnapshotSchema = z.object({
   checkedAt: z.iso.datetime(),
-  level: z.enum(["ok", "warn", "block"]),
   usage: z.object({
     storageBytes: z.number(),
     classAOperations: z.number(),
@@ -78,17 +77,58 @@ export function usageLevel(usage: R2Usage, thresholds: R2UsageThresholds): R2Usa
   return highest >= thresholds.warnRatio ? "warn" : "ok";
 }
 
+export const R2_USAGE_STALE_MS = 24 * 60 * 60 * 1000;
+
+export const R2_UPLOADS_BLOCKED_MESSAGE =
+  "R2 の無料枠の上限に近づいたため、名刺の画像の保存を止めています。";
+
 function billingMonth(date: Date): string {
   return date.toISOString().slice(0, 7);
 }
 
-export function uploadsBlocked(stored: unknown, now: Date): boolean {
+function parseSnapshot(stored: unknown): R2UsageSnapshot | null {
   const parsed = r2UsageSnapshotSchema.safeParse(stored);
-  if (!parsed.success || parsed.data.level !== "block") return false;
-  const storageBlocked =
-    usageRatios(parsed.data.usage).storageBytes >= parsed.data.thresholds.blockRatio;
-  return storageBlocked || billingMonth(new Date(parsed.data.checkedAt)) === billingMonth(now);
+  return parsed.success ? parsed.data : null;
 }
 
-export const R2_UPLOADS_BLOCKED_MESSAGE =
-  "R2 の無料枠の上限に近づいたため、名刺の画像の保存を止めています。";
+function currentUsage(snapshot: R2UsageSnapshot, now: Date): R2Usage {
+  if (billingMonth(new Date(snapshot.checkedAt)) === billingMonth(now)) return snapshot.usage;
+  return { storageBytes: snapshot.usage.storageBytes, classAOperations: 0, classBOperations: 0 };
+}
+
+function currentLevel(snapshot: R2UsageSnapshot, now: Date): R2UsageLevel {
+  return usageLevel(currentUsage(snapshot, now), snapshot.thresholds);
+}
+
+export function uploadsBlocked(stored: unknown, now: Date): boolean {
+  const snapshot = parseSnapshot(stored);
+  return snapshot !== null && currentLevel(snapshot, now) === "block";
+}
+
+function percent(ratio: number): string {
+  return `${Math.floor(ratio * 100)}%`;
+}
+
+export function r2UsageNotices(stored: unknown, now: Date): string[] {
+  const snapshot = parseSnapshot(stored);
+  if (!snapshot) {
+    return [
+      "R2 の使用量の記録がありません。使用量を確かめる Cron が動いていない可能性があります。",
+    ];
+  }
+  const notices: string[] = [];
+  if (now.getTime() - Date.parse(snapshot.checkedAt) > R2_USAGE_STALE_MS) {
+    notices.push(
+      `R2 の使用量の記録が24時間以上更新されていません (最終確認: ${snapshot.checkedAt.slice(0, 16).replace("T", " ")} UTC)。使用量を確かめる Cron が失敗している可能性があります。`,
+    );
+  }
+  const level = currentLevel(snapshot, now);
+  if (level === "block") notices.push(R2_UPLOADS_BLOCKED_MESSAGE);
+  if (level === "warn") {
+    const highest = Math.max(...Object.values(usageRatios(currentUsage(snapshot, now))));
+    notices.push(
+      `R2 の使用量が無料枠の ${percent(highest)} に達しました。${percent(snapshot.thresholds.blockRatio)} に達すると名刺の画像の保存を止めます。`,
+    );
+  }
+  return notices;
+}

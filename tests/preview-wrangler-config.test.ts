@@ -15,6 +15,8 @@ const built = {
   assets: { binding: "ASSETS", directory: "../client" },
   observability: { enabled: true, logs: { enabled: true, invocation_logs: true } },
   ai: { binding: "AI" },
+  vars: { R2_WARN_RATIO: "0.8" },
+  triggers: { crons: ["7 * * * *"] },
   d1_databases: [
     {
       binding: "DB",
@@ -41,6 +43,7 @@ describe("previewWranglerConfig", () => {
     expect(preview.previews).toMatchObject({
       observability: built.observability,
       ai: { binding: "AI" },
+      vars: built.vars,
     });
   });
 
@@ -70,6 +73,12 @@ describe("previewWranglerConfig", () => {
 
   it("本番のカスタムドメインを含めない", () => {
     expect(previewWranglerConfig(built, resources)).not.toHaveProperty("routes");
+  });
+
+  it("本番のKVに使用量を書くCronをPreviewでは動かさない", () => {
+    const preview = previewWranglerConfig(built, resources);
+    expect(preview).not.toHaveProperty("triggers");
+    expect(preview.previews).not.toHaveProperty("triggers");
   });
 
   it("Previewでの扱いを決めていない設定が増えたら、黙って本番と共有せずに失敗する", () => {
