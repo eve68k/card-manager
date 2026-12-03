@@ -1,0 +1,30 @@
+name: Keep R2 within the free tier
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: r2-usage
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check-r2-usage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Node and pnpm pinned in mise.toml
+        uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      - name: Record this month's R2 usage for the upload guard and fail when it nears the free tier
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_USAGE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
+          KV_NAMESPACE_ID: 37a0349cdb074148a9d55b2ab59c0266
+          R2_WARN_RATIO: ${{ vars.R2_WARN_RATIO }}
+          R2_BLOCK_RATIO: ${{ vars.R2_BLOCK_RATIO }}
+        run: node scripts/check-r2-usage.ts

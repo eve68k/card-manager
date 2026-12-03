@@ -1,8 +1,10 @@
 import { HTTPException } from "hono/http-exception";
 import { defineHandler, defineHead, type InferProps } from "void";
+import { kv } from "void/kv";
 import type { PageParams } from "void/routes";
 import { cardImageInputSchema } from "../../../src/card-image";
 import { deleteCardImage, deleteContact, getContact, saveCardImage } from "../../../src/repository";
+import { R2_UPLOADS_BLOCKED_MESSAGE, R2_USAGE_KV_KEY, uploadsBlocked } from "../../../src/r2-usage";
 import { idParamSchema } from "../../../src/schemas";
 
 export type Props = InferProps<typeof loader>;
@@ -28,6 +30,8 @@ export const actions = {
     body: cardImageInputSchema,
   })(async (c, { body }) => {
     const id = contactId(c.req.param() as PageParams<"/contacts/[id]">);
+    if (uploadsBlocked(await kv.get(R2_USAGE_KV_KEY), new Date()))
+      throw new HTTPException(429, { message: R2_UPLOADS_BLOCKED_MESSAGE });
     if (!(await saveCardImage(id, body.image))) throw new HTTPException(404);
   }),
   deleteCardImage: defineHandler(async (c) => {
