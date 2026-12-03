@@ -1,7 +1,8 @@
 import { HTTPException } from "hono/http-exception";
 import { defineHandler, defineHead, type InferProps } from "void";
 import type { PageParams } from "void/routes";
-import { deleteContact, getContact } from "../../../src/repository";
+import { cardImageInputSchema } from "../../../src/card-image";
+import { deleteCardImage, deleteContact, getContact, saveCardImage } from "../../../src/repository";
 import { idParamSchema } from "../../../src/schemas";
 
 export type Props = InferProps<typeof loader>;
@@ -22,6 +23,15 @@ export const actions = {
   delete: defineHandler(async (c) => {
     await deleteContact(contactId(c.req.param() as PageParams<"/contacts/[id]">));
     return c.redirect("/");
+  }),
+  saveCardImage: defineHandler.withValidator({
+    body: cardImageInputSchema,
+  })(async (c, { body }) => {
+    const id = contactId(c.req.param() as PageParams<"/contacts/[id]">);
+    if (!(await saveCardImage(id, body.image))) throw new HTTPException(404);
+  }),
+  deleteCardImage: defineHandler(async (c) => {
+    await deleteCardImage(contactId(c.req.param() as PageParams<"/contacts/[id]">));
   }),
 };
 

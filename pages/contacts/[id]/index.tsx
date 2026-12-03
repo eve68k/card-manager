@@ -1,5 +1,7 @@
 import { action, Link } from "@void/react";
 import { routeUrl } from "void/routes";
+import { shrinkToJpeg } from "../../../src/card-ocr-client";
+import { CardImageSection } from "../../../src/components/CardImageSection";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
 import { usesUnavatar } from "../../../src/avatar";
 import { SocialAvatar } from "../../../src/components/SocialAvatar";
@@ -9,6 +11,7 @@ import type { Props } from "./index.server";
 
 export default function ContactPage({ contact }: Props) {
   const params = { id: contact.id };
+  const actionParams = { id: String(contact.id) };
 
   return (
     <article className="detail">
@@ -25,6 +28,16 @@ export default function ContactPage({ contact }: Props) {
           </p>
         )}
       </header>
+
+      <CardImageSection
+        src={contact.cardImageUrl}
+        alt={`${contact.name} の名刺`}
+        shrink={shrinkToJpeg}
+        save={(image) =>
+          action("/contacts/[id]?saveCardImage", { params: actionParams, data: { image } })
+        }
+        remove={() => action("/contacts/[id]?deleteCardImage", { params: actionParams })}
+      />
 
       {contact.memo && (
         <section className="detail-section">
@@ -85,7 +98,7 @@ export default function ContactPage({ contact }: Props) {
         <ConfirmDeleteButton
           label="削除"
           onConfirm={async () => {
-            await action("/contacts/[id]?delete", { params: { id: String(contact.id) } });
+            await action("/contacts/[id]?delete", { params: actionParams });
           }}
         />
       </footer>

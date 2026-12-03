@@ -84,3 +84,11 @@ export const contactTags = sqliteTable(
     index("contact_tags_tag_idx").on(t.tagId),
   ],
 );
+
+export const contactCardImages = sqliteTable("contact_card_images", {
+  contactId: integer("contact_id")
+    .primaryKey()
+    .references(() => contacts.id, { onDelete: "cascade" }),
+  objectKey: text("object_key").notNull(),
+  ...timestamps,
+});

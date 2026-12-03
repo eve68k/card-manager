@@ -1,7 +1,7 @@
 import { defineHandler, defineHead, type InferProps } from "void";
 import { routeUrl } from "void/routes";
 import { createContact, listEvents } from "../../src/repository";
-import { contactInputSchema } from "../../src/schemas";
+import { newContactInputSchema } from "../../src/schemas";
 
 export type Props = InferProps<typeof loader>;
 
@@ -10,7 +10,7 @@ export const loader = defineHandler(async () => {
 });
 
 export const action = defineHandler.withValidator({
-  body: contactInputSchema,
+  body: newContactInputSchema,
 })(async (c, { body }) => {
   const id = await createContact(body);
   return c.redirect(routeUrl("/contacts/[id]", { params: { id } }));

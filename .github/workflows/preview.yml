@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: Closed PR number whose leftover Preview, D1 and KV should be deleted
+        description: Closed PR number whose leftover Preview, D1, KV and R2 should be deleted
         type: number
         required: true
 
@@ -24,6 +24,7 @@ env:
   PREVIEW_NAME: pr-${{ github.event.pull_request.number || inputs.pr_number }}
   PREVIEW_DB: card-manager-pr-${{ github.event.pull_request.number || inputs.pr_number }}
   PREVIEW_KV: card-manager-pr-${{ github.event.pull_request.number || inputs.pr_number }}
+  PREVIEW_BUCKET: card-manager-pr-${{ github.event.pull_request.number || inputs.pr_number }}
 
 jobs:
   deploy:
@@ -63,6 +64,11 @@ jobs:
             exit 1
           fi
           echo "PREVIEW_KV_ID=$id" >> "$GITHUB_ENV"
+      - name: Ensure a per-PR R2 bucket so preview uploads never reach production images
+        run: |
+          if ! pnpm exec wrangler r2 bucket info "$PREVIEW_BUCKET" --json > /dev/null; then
+            pnpm exec wrangler r2 bucket create "$PREVIEW_BUCKET"
+          fi
       - name: Write a wrangler config whose top level and previews block both point at the per-PR resources
         run: |
           node scripts/preview-wrangler-config.ts \
@@ -71,6 +77,7 @@ jobs:
             --database-name "$PREVIEW_DB" \
             --database-id "$PREVIEW_DB_ID" \
             --kv-id "$PREVIEW_KV_ID" \
+            --bucket-name "$PREVIEW_BUCKET" \
             --migrations-dir "$GITHUB_WORKSPACE/db/migrations"
       - name: Apply migrations
         run: pnpm exec wrangler d1 migrations apply DB --remote -c dist/ssr/wrangler.preview.json
@@ -126,6 +133,21 @@ jobs:
       - name: Delete Workers Preview
         id: delete-preview
         run: pnpm exec wrangler preview delete --worker-name "$WORKER_NAME" --name "$PREVIEW_NAME" --skip-confirmation
+      - name: Delete preview R2 bucket after deleting the card images the preview database points to
+        if: ${{ !cancelled() && steps.delete-preview.outcome != 'skipped' }}
+        run: |
+          if ! pnpm exec wrangler r2 bucket info "$PREVIEW_BUCKET" --json > /dev/null; then
+            exit 0
+          fi
+          if pnpm exec wrangler d1 list --json | jq -e --arg name "$PREVIEW_DB" 'any(.[]; .name == $name)' > /dev/null; then
+            pnpm exec wrangler d1 execute "$PREVIEW_DB" --remote --json \
+              --command "SELECT object_key FROM contact_card_images" \
+              | jq -r '.[].results[].object_key' \
+              | while read -r key; do
+                  pnpm exec wrangler r2 object delete "$PREVIEW_BUCKET/$key" --remote
+                done
+          fi
+          pnpm exec wrangler r2 bucket delete "$PREVIEW_BUCKET"
       - name: Delete preview database
         if: ${{ !cancelled() && steps.delete-preview.outcome != 'skipped' }}
         run: |

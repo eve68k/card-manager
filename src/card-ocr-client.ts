@@ -2,7 +2,7 @@ import { CARD_IMAGE_MAX_EDGE, parseCardOcrResponse, type CardFields } from "./ca
 import { CardOcrFailure, cardOcrFailureFromStatus } from "./card-ocr-failure";
 import type { ReadCard } from "./components/CardOcrPanel";
 
-async function shrinkToJpeg(file: File): Promise<string> {
+export async function shrinkToJpeg(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, CARD_IMAGE_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
@@ -40,12 +40,19 @@ export async function requestCardOcr(
   return fields;
 }
 
-export const readCardWithServer: ReadCard = async (file) => {
-  let image: string;
-  try {
-    image = await shrinkToJpeg(file);
-  } catch (cause) {
-    throw new CardOcrFailure("image", { cause });
-  }
-  return requestCardOcr(image);
-};
+export function readCardWithServer(
+  onImage: (image: string) => void = () => {},
+  shrink: (file: File) => Promise<string> = shrinkToJpeg,
+  send: typeof fetch = fetch,
+): ReadCard {
+  return async (file) => {
+    let image: string;
+    try {
+      image = await shrink(file);
+    } catch (cause) {
+      throw new CardOcrFailure("image", { cause });
+    }
+    onImage(image);
+    return requestCardOcr(image, send);
+  };
+}

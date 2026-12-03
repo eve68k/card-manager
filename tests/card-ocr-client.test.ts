@@ -64,8 +64,31 @@ describe("readCardWithServer", () => {
   it("端末で写真を縮小できなければ、サーバーに送らず image の失敗にする", async () => {
     const send = vi.spyOn(globalThis, "fetch");
     const file = new File(["not an image"], "card.jpg", { type: "image/jpeg" });
-    expect(await failureOf(readCardWithServer(file))).toBe("image");
+    expect(await failureOf(readCardWithServer()(file))).toBe("image");
     expect(send).not.toHaveBeenCalled();
     send.mockRestore();
+  });
+
+  it("縮小した写真を名刺画像として渡してから、同じ写真で読み取りを頼む", async () => {
+    const onImage = vi.fn<(image: string) => void>();
+    const send = respond(Response.json({ name: "山田 太郎", affiliation: "" }));
+    const file = new File(["x"], "card.jpg", { type: "image/jpeg" });
+
+    const fields = await readCardWithServer(onImage, async () => image, send)(file);
+
+    expect(onImage).toHaveBeenCalledWith(image);
+    expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toEqual({ image });
+    expect(fields).toEqual({ name: "山田 太郎", affiliation: "" });
+  });
+
+  it("読み取りに失敗しても、名刺画像は渡されている", async () => {
+    const onImage = vi.fn<(image: string) => void>();
+    const send = respond(new Response(null, { status: 422 }));
+    const file = new File(["x"], "card.jpg", { type: "image/jpeg" });
+
+    expect(await failureOf(readCardWithServer(onImage, async () => image, send)(file))).toBe(
+      "unreadable",
+    );
+    expect(onImage).toHaveBeenCalledWith(image);
   });
 });
