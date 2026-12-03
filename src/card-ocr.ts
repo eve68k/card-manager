@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isConvexQuad, orderCorners, quadArea, type Quad } from "./card-crop";
 
 export const CARD_OCR_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
@@ -15,17 +16,39 @@ export const cardOcrRequestSchema = z.object({
 
 export type CardFields = { name: string; affiliation: string };
 
-const cardFieldsSchema = z.object({
+export type CardReading = CardFields & { corners: Quad | null };
+
+export const CARD_CORNER_SCALE = 1000;
+
+const MIN_CARD_AREA_RATIO = 0.05;
+
+const cornerSchema = z.object({ x: z.number(), y: z.number() });
+
+const cardReadingSchema = z.object({
   name: z.string().catch(""),
   affiliation: z.string().catch(""),
+  corners: z.unknown().optional(),
 });
+
+export function parseCardCorners(value: unknown, scale = CARD_CORNER_SCALE): Quad | null {
+  const parsed = z.array(cornerSchema).length(4).safeParse(value);
+  if (!parsed.success) return null;
+  const points = parsed.data.map(({ x, y }) => ({ x: x / scale, y: y / scale }));
+  if (points.some(({ x, y }) => ![x, y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1)))
+    return null;
+  const quad = orderCorners(points);
+  if (!isConvexQuad(quad) || quadArea(quad) < MIN_CARD_AREA_RATIO) return null;
+  return quad;
+}
 
 export const CARD_OCR_PROMPT = [
   "この画像は名刺です。名刺に書かれている人の氏名と所属・肩書きを読み取ってください。",
-  '出力は JSON だけにしてください: {"name": "氏名", "affiliation": "会社名・部署・肩書き"}',
+  '出力は JSON だけにしてください: {"name": "氏名", "affiliation": "会社名・部署・肩書き", "corners": [{"x": 0, "y": 0}, ...]}',
   "氏名は名刺に書かれている表記のまま、姓と名の間に半角スペースを1つ入れてください。",
   "所属・肩書きは会社名、部署、役職をこの順に半角スペースで区切ってください。",
   "読み取れない項目は空文字にしてください。画像が名刺でなければ両方とも空文字にしてください。",
+  `名刺の紙の四隅の位置を corners に入れてください。画像の左上を (0, 0)、右下を (${CARD_CORNER_SCALE}, ${CARD_CORNER_SCALE}) とした整数の座標で、名刺の左上・右上・右下・左下の順に4つ並べます。`,
+  "名刺が斜めに写っていても、紙の角そのものの位置を答えてください。名刺の四隅が分からなければ corners は空の配列にしてください。",
 ].join("\n");
 
 export function cardOcrRequest(image: string) {
@@ -45,8 +68,19 @@ export function cardOcrRequest(image: string) {
         name: "business_card",
         schema: {
           type: "object",
-          properties: { name: { type: "string" }, affiliation: { type: "string" } },
-          required: ["name", "affiliation"],
+          properties: {
+            name: { type: "string" },
+            affiliation: { type: "string" },
+            corners: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { x: { type: "number" }, y: { type: "number" } },
+                required: ["x", "y"],
+              },
+            },
+          },
+          required: ["name", "affiliation", "corners"],
         },
       },
     },
@@ -58,7 +92,7 @@ export function cardOcrRequest(image: string) {
 
 type ChatCompletion = { choices?: { message?: { content?: string | null } }[] };
 
-export function parseCardOcrCompletion(output: ChatCompletion): CardFields | null {
+export function parseCardOcrCompletion(output: ChatCompletion): CardReading | null {
   return parseCardOcrResponse(output.choices?.[0]?.message?.content);
 }
 
@@ -66,22 +100,26 @@ function normalize(value: string, maxLength: number): string {
   return value.replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
-export function parseCardOcrResponse(response: unknown): CardFields | null {
+export function parseCardOcrResponse(
+  response: unknown,
+  scale = CARD_CORNER_SCALE,
+): CardReading | null {
   if (typeof response === "object" && response !== null) {
-    const parsed = cardFieldsSchema.safeParse(response);
+    const parsed = cardReadingSchema.safeParse(response);
     if (!parsed.success) return null;
-    const fields = {
+    const reading = {
       name: normalize(parsed.data.name, 100),
       affiliation: normalize(parsed.data.affiliation, 200),
+      corners: parseCardCorners(parsed.data.corners, scale),
     };
-    return fields.name || fields.affiliation ? fields : null;
+    return reading.name || reading.affiliation || reading.corners ? reading : null;
   }
   if (typeof response !== "string") return null;
   const start = response.indexOf("{");
   const end = response.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
   try {
-    return parseCardOcrResponse(JSON.parse(response.slice(start, end + 1)));
+    return parseCardOcrResponse(JSON.parse(response.slice(start, end + 1)), scale);
   } catch {
     return null;
   }

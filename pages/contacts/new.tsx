@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { readCardWithServer } from "../../src/card-ocr-client";
-import { autoCropCard, cropCardPhoto, initialQuad, type CardPhoto } from "../../src/card-photo";
-import { AttachedCardImage, type AttachedPhoto } from "../../src/components/AttachedCardImage";
+import { cropCardPhoto, loadCardPhoto } from "../../src/card-photo";
+import { AttachedCardImage, useAttachedCardPhoto } from "../../src/components/AttachedCardImage";
 import { CardOcrPanel } from "../../src/components/CardOcrPanel";
 import {
   ContactFields,
@@ -19,17 +19,14 @@ const emptyNewContactForm: NewContactFormData = { ...emptyContactForm, cardImage
 function NewContactForm({ events }: Props) {
   const draft = useDraftForm("/contacts/new", emptyNewContactForm);
   const { form } = draft;
-  const [attached, setAttached] = useState<AttachedPhoto<CardPhoto> | null>(null);
-  const setData = useRef(form.setData);
-  setData.current = form.setData;
-  const [readCard] = useState(() =>
-    readCardWithServer(async (file) => {
-      const { photo, image } = await autoCropCard(file);
-      setAttached({ photo, quad: initialQuad(photo) });
-      setData.current("cardImage", image);
-      return image;
-    }),
-  );
+  const { attached, prepare, recrop, detach } = useAttachedCardPhoto({
+    load: loadCardPhoto,
+    crop: cropCardPhoto,
+    setImage: (image) => form.setData("cardImage", image),
+  });
+  const prepareRef = useRef(prepare);
+  prepareRef.current = prepare;
+  const [readCard] = useState(() => readCardWithServer((file) => prepareRef.current(file)));
   const setField = <K extends keyof ContactFormData>(key: K, value: ContactFormData[K]) =>
     form.setData(key, value as NewContactFormData[K]);
 
@@ -44,15 +41,8 @@ function NewContactForm({ events }: Props) {
         image={form.data.cardImage}
         attached={attached}
         error={form.errors.cardImage}
-        recrop={(quad) => {
-          if (!attached) return;
-          setAttached({ ...attached, quad });
-          form.setData("cardImage", cropCardPhoto(attached.photo, quad));
-        }}
-        detach={() => {
-          setAttached(null);
-          form.setData("cardImage", "");
-        }}
+        recrop={recrop}
+        detach={detach}
       />
       <ContactFields data={form.data} errors={form.errors} setField={setField} events={events} />
       <div className="form-actions">

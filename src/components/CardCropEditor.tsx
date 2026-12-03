@@ -1,33 +1,51 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { clampPoint, fullQuad, type Point, type Quad, type Size } from "../card-crop";
 import { PendingButton } from "./PendingButton";
 
 const CORNER_LABELS = ["左上", "右上", "右下", "左下"] as const;
 
 export const CARD_CROP_HINTS = {
-  detected: "名刺の四隅に合わせました。ずれていたら丸を動かして直してください。",
-  notDetected: "名刺の枠を見つけられませんでした。丸を名刺の四隅に動かしてください。",
+  reading: "名刺の四隅を読み取っています。読み取れたら枠を合わせます。",
+  located: "名刺の四隅に合わせました。ずれていたら丸を動かして直してください。",
+  notFound: "名刺の四隅を読み取れませんでした。丸を名刺の四隅に動かしてください。",
 } as const;
 
-export type CropPhoto = { url: string; size: Size; detected: Quad | null };
+export type CropPhoto = { url: string; size: Size };
+
+export type CardFrame =
+  | { status: "reading" }
+  | { status: "located"; corners: Quad }
+  | { status: "notFound" };
+
+export function locatedCorners(frame: CardFrame): Quad | null {
+  return frame.status === "located" ? frame.corners : null;
+}
 
 export function CardCropEditor({
-  photo: { url, size, detected },
-  initial = detected ?? fullQuad(size),
+  photo: { url, size },
+  frame,
+  initial,
   confirmLabel,
   pending = false,
   onConfirm,
   onCancel,
 }: {
   photo: CropPhoto;
+  frame: CardFrame;
   initial?: Quad;
   confirmLabel: string;
   pending?: boolean;
   onConfirm: (quad: Quad) => void;
   onCancel: () => void;
 }) {
-  const [quad, setQuad] = useState<Quad>(initial);
+  const located = locatedCorners(frame);
+  const [quad, setQuad] = useState<Quad>(initial ?? located ?? fullQuad(size));
+  const [touched, setTouched] = useState(initial !== undefined);
   const [dragging, setDragging] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!touched && located) setQuad(located);
+  }, [located]);
   const svg = useRef<SVGSVGElement>(null);
   const handle = Math.max(size.width, size.height) * 0.03;
 
@@ -43,12 +61,16 @@ export function CardCropEditor({
     );
   };
 
-  const move = (index: number, point: Point) =>
+  const move = (index: number, point: Point) => {
+    setTouched(true);
     setQuad((current) => current.map((p, i) => (i === index ? point : p)) as unknown as Quad);
+  };
 
   return (
     <div className="card-crop">
-      <p className="hint">{detected ? CARD_CROP_HINTS.detected : CARD_CROP_HINTS.notDetected}</p>
+      <p className="hint" role="status">
+        {CARD_CROP_HINTS[frame.status]}
+      </p>
       <div className="card-crop-stage">
         <img src={url} alt="撮った写真" draggable={false} />
         <svg
@@ -92,11 +114,18 @@ export function CardCropEditor({
         </svg>
       </div>
       <div className="card-crop-actions">
-        <button type="button" className="button small" onClick={() => setQuad(fullQuad(size))}>
+        <button
+          type="button"
+          className="button small"
+          onClick={() => {
+            setTouched(true);
+            setQuad(fullQuad(size));
+          }}
+        >
           写真全体
         </button>
-        {detected && (
-          <button type="button" className="button small" onClick={() => setQuad(detected)}>
+        {located && (
+          <button type="button" className="button small" onClick={() => setQuad(located)}>
             自動の枠に戻す
           </button>
         )}

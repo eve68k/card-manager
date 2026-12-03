@@ -2,18 +2,30 @@ import type { ActionResult } from "@void/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { act, click, render } from "./dom";
 import { CARD_IMAGE_MESSAGES, CardImageSection } from "../src/components/CardImageSection";
+import type { Quad } from "../src/card-crop";
 import { CARD_CROP_HINTS, type CropPhoto } from "../src/components/CardCropEditor";
 
 const photo: CropPhoto = {
   url: "data:image/jpeg;base64,/9j/AA==",
   size: { width: 400, height: 300 },
-  detected: [
-    { x: 40, y: 30 },
-    { x: 360, y: 40 },
-    { x: 350, y: 260 },
-    { x: 50, y: 250 },
-  ],
 };
+
+const corners: Quad = [
+  { x: 40, y: 30 },
+  { x: 360, y: 40 },
+  { x: 350, y: 260 },
+  { x: 50, y: 250 },
+];
+
+function pendingLocate() {
+  let resolve!: (quad: Quad | null) => void;
+  const locate = vi.fn(() => new Promise<Quad | null>((res) => (resolve = res)));
+  return { locate, resolve: (quad: Quad | null) => act(async () => resolve(quad)) };
+}
+
+function framePoints(container: HTMLElement) {
+  return container.querySelector("polygon")?.getAttribute("points");
+}
 
 const image = "data:image/jpeg;base64,/9j/AA==";
 
@@ -28,6 +40,7 @@ async function mount(props: Partial<Parameters<typeof CardImageSection>[0]> = {}
       src={null}
       alt="山田 花子 の名刺"
       load={async () => photo}
+      locate={async () => corners}
       crop={() => image}
       save={async () => ({ ok: true, pageData: undefined })}
       remove={async () => ({ ok: true, pageData: undefined })}
@@ -64,15 +77,29 @@ describe("CardImageSection", () => {
     expect(container.textContent).toContain("画像を削除");
   });
 
-  it("撮った写真はすぐに保存せず、自動で合わせた切り抜き枠を見せる", async () => {
+  it("撮った写真はすぐに保存せず、四隅を読み取るまで写真全体を枠にして待つ", async () => {
     const save = vi.fn(async () => ({ ok: true, pageData: undefined }) as ActionResult);
-    const { container } = await mount({ save });
+    const pending = pendingLocate();
+    const { container } = await mount({ save, locate: pending.locate });
     await choosePhoto(container);
     expect(save).not.toHaveBeenCalled();
-    expect(container.textContent).toContain(CARD_CROP_HINTS.detected);
-    expect(container.querySelector("polygon")?.getAttribute("points")).toBe(
-      "40,30 360,40 350,260 50,250",
-    );
+    expect(pending.locate).toHaveBeenCalledWith(photo);
+    expect(container.textContent).toContain(CARD_CROP_HINTS.reading);
+    expect(framePoints(container)).toBe("0,0 400,0 400,300 0,300");
+
+    await pending.resolve(corners);
+    expect(container.textContent).toContain(CARD_CROP_HINTS.located);
+    expect(framePoints(container)).toBe("40,30 360,40 350,260 50,250");
+  });
+
+  it("読み取りを待つ間に枠を手で直していたら、届いた四隅で上書きしない", async () => {
+    const pending = pendingLocate();
+    const { container, button } = await mount({ locate: pending.locate });
+    await choosePhoto(container);
+    await click(button("写真全体"));
+    await pending.resolve(corners);
+    expect(framePoints(container)).toBe("0,0 400,0 400,300 0,300");
+    expect(container.textContent).toContain("自動の枠に戻す");
   });
 
   it("切り抜き枠を確かめてから、その枠で切り抜いた画像を保存する", async () => {
@@ -81,18 +108,20 @@ describe("CardImageSection", () => {
     const { container, button } = await mount({ save, crop });
     await choosePhoto(container);
     await click(button("切り抜いて保存"));
-    expect(crop).toHaveBeenCalledWith(photo, photo.detected);
+    expect(crop).toHaveBeenCalledWith(photo, corners);
     expect(save).toHaveBeenCalledWith(image);
     expect(container.querySelector("polygon")).toBeNull();
   });
 
-  it("名刺の枠を見つけられなければ、写真全体を枠にして手で合わせてもらう", async () => {
-    const { container } = await mount({ load: async () => ({ ...photo, detected: null }) });
+  it("四隅を読み取れなければ、写真全体を枠にして手で合わせてもらう", async () => {
+    const { container } = await mount({
+      locate: async () => {
+        throw new Error("unreadable");
+      },
+    });
     await choosePhoto(container);
-    expect(container.textContent).toContain(CARD_CROP_HINTS.notDetected);
-    expect(container.querySelector("polygon")?.getAttribute("points")).toBe(
-      "0,0 400,0 400,300 0,300",
-    );
+    expect(container.textContent).toContain(CARD_CROP_HINTS.notFound);
+    expect(framePoints(container)).toBe("0,0 400,0 400,300 0,300");
   });
 
   it("切り抜きをやめたら、何も保存せずに元の表示へ戻る", async () => {

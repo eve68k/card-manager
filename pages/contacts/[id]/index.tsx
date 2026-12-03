@@ -1,6 +1,8 @@
 import { action, Link } from "@void/react";
 import { routeUrl } from "void/routes";
-import { cropCardPhoto, loadCardPhoto } from "../../../src/card-photo";
+import { scaleQuad } from "../../../src/card-crop";
+import { requestCardOcr } from "../../../src/card-ocr-client";
+import { cropCardPhoto, loadCardPhoto, type CardPhoto } from "../../../src/card-photo";
 import { CardImageSection } from "../../../src/components/CardImageSection";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
 import { usesUnavatar } from "../../../src/avatar";
@@ -8,6 +10,11 @@ import { SocialAvatar } from "../../../src/components/SocialAvatar";
 import { formatDateRange } from "../../../src/event-dates";
 import { displayHandle, socialLabel, socialUrl } from "../../../src/social";
 import type { Props } from "./index.server";
+
+async function locateCard(photo: CardPhoto) {
+  const { corners } = await requestCardOcr(photo.url);
+  return corners ? scaleQuad(corners, photo.size) : null;
+}
 
 export default function ContactPage({ contact }: Props) {
   const params = { id: contact.id };
@@ -33,6 +40,7 @@ export default function ContactPage({ contact }: Props) {
         src={contact.cardImageUrl}
         alt={`${contact.name} の名刺`}
         load={loadCardPhoto}
+        locate={locateCard}
         crop={cropCardPhoto}
         save={(image) =>
           action("/contacts/[id]?saveCardImage", { params: actionParams, data: { image } })

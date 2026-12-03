@@ -6,101 +6,12 @@ export type Pixels = { data: Uint8ClampedArray<ArrayBuffer>; width: number; heig
 
 export type Size = { width: number; height: number };
 
-const MIN_CARD_AREA_RATIO = 0.08;
-
-const MAX_CARD_AREA_RATIO = 0.97;
-
-const EDGE_INSET_RATIO = 0.01;
-
 export function fullQuad({ width, height }: Size): Quad {
   return [
     { x: 0, y: 0 },
     { x: width, y: 0 },
     { x: width, y: height },
     { x: 0, y: height },
-  ];
-}
-
-export function grayscale({ data, width, height }: Pixels): Uint8Array {
-  const gray = new Uint8Array(width * height);
-  for (let i = 0; i < gray.length; i++) {
-    const o = i * 4;
-    gray[i] = (data[o]! * 77 + data[o + 1]! * 150 + data[o + 2]! * 29) >> 8;
-  }
-  return gray;
-}
-
-export function otsuThreshold(gray: Uint8Array): number {
-  const histogram = new Array<number>(256).fill(0);
-  for (const value of gray) histogram[value]! += 1;
-  const total = gray.length;
-  let sumAll = 0;
-  for (let v = 0; v < 256; v++) sumAll += v * histogram[v]!;
-  let sumBelow = 0;
-  let countBelow = 0;
-  let best = 0;
-  let bestVariance = -1;
-  for (let t = 0; t < 256; t++) {
-    countBelow += histogram[t]!;
-    if (countBelow === 0) continue;
-    const countAbove = total - countBelow;
-    if (countAbove === 0) break;
-    sumBelow += t * histogram[t]!;
-    const meanBelow = sumBelow / countBelow;
-    const meanAbove = (sumAll - sumBelow) / countAbove;
-    const variance = countBelow * countAbove * (meanBelow - meanAbove) ** 2;
-    if (variance > bestVariance) {
-      bestVariance = variance;
-      best = t;
-    }
-  }
-  return best;
-}
-
-function componentAt(mask: Uint8Array, width: number, height: number, start: number): number[] {
-  const component: number[] = [];
-  if (!mask[start]) return component;
-  const seen = new Uint8Array(mask.length);
-  const stack = [start];
-  seen[start] = 1;
-  while (stack.length > 0) {
-    const index = stack.pop()!;
-    component.push(index);
-    const x = index % width;
-    const y = (index - x) / width;
-    const neighbors = [
-      x > 0 ? index - 1 : -1,
-      x < width - 1 ? index + 1 : -1,
-      y > 0 ? index - width : -1,
-      y < height - 1 ? index + width : -1,
-    ];
-    for (const next of neighbors) {
-      if (next < 0 || seen[next] || !mask[next]) continue;
-      seen[next] = 1;
-      stack.push(next);
-    }
-  }
-  return component;
-}
-
-function cornersOf(component: readonly number[], width: number): Quad {
-  let tl = { x: 0, y: 0, score: Infinity };
-  let br = { x: 0, y: 0, score: -Infinity };
-  let tr = { x: 0, y: 0, score: -Infinity };
-  let bl = { x: 0, y: 0, score: Infinity };
-  for (const index of component) {
-    const x = index % width;
-    const y = (index - x) / width;
-    if (x + y < tl.score) tl = { x, y, score: x + y };
-    if (x + y > br.score) br = { x: x + 1, y: y + 1, score: x + y };
-    if (x - y > tr.score) tr = { x: x + 1, y, score: x - y };
-    if (x - y < bl.score) bl = { x, y: y + 1, score: x - y };
-  }
-  return [
-    { x: tl.x, y: tl.y },
-    { x: tr.x, y: tr.y },
-    { x: br.x, y: br.y },
-    { x: bl.x, y: bl.y },
   ];
 }
 
@@ -128,53 +39,21 @@ export function isConvexQuad(quad: Quad): boolean {
   return true;
 }
 
-function touchesAllEdges(component: readonly number[], width: number, height: number): boolean {
-  let left = false;
-  let right = false;
-  let top = false;
-  let bottom = false;
-  for (const index of component) {
-    const x = index % width;
-    const y = (index - x) / width;
-    if (x === 0) left = true;
-    if (x === width - 1) right = true;
-    if (y === 0) top = true;
-    if (y === height - 1) bottom = true;
-  }
-  return left && right && top && bottom;
+export function orderCorners(points: readonly Point[]): Quad {
+  const cx = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+  const cy = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+  const clockwise = [...points].sort(
+    (a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx),
+  );
+  const start = clockwise.reduce(
+    (best, p, i) => (p.x + p.y < clockwise[best]!.x + clockwise[best]!.y ? i : best),
+    0,
+  );
+  return [0, 1, 2, 3].map((i) => clockwise[(start + i) % clockwise.length]!) as unknown as Quad;
 }
 
-export function detectCardQuad(gray: Uint8Array, width: number, height: number): Quad | null {
-  const threshold = otsuThreshold(gray);
-  const center = Math.floor(height / 2) * width + Math.floor(width / 2);
-  const imageArea = width * height;
-  const candidates: Quad[] = [];
-  for (const bright of [true, false]) {
-    const mask = Uint8Array.from(gray, (value) =>
-      Number(bright ? value > threshold : value <= threshold),
-    );
-    const component = componentAt(mask, width, height, center);
-    if (component.length === 0 || touchesAllEdges(component, width, height)) continue;
-    const quad = cornersOf(component, width);
-    const ratio = quadArea(quad) / imageArea;
-    if (ratio < MIN_CARD_AREA_RATIO || ratio > MAX_CARD_AREA_RATIO) continue;
-    if (!isConvexQuad(quad)) continue;
-    candidates.push(insetQuad(quad, EDGE_INSET_RATIO));
-  }
-  return candidates[0] ?? null;
-}
-
-export function insetQuad(quad: Quad, ratio: number): Quad {
-  const cx = quad.reduce((sum, p) => sum + p.x, 0) / 4;
-  const cy = quad.reduce((sum, p) => sum + p.y, 0) / 4;
-  return quad.map((p) => ({
-    x: p.x + (cx - p.x) * ratio,
-    y: p.y + (cy - p.y) * ratio,
-  })) as unknown as Quad;
-}
-
-export function scaleQuad(quad: Quad, factor: number): Quad {
-  return quad.map((p) => ({ x: p.x * factor, y: p.y * factor })) as unknown as Quad;
+export function scaleQuad(quad: Quad, { width, height }: Size): Quad {
+  return quad.map((p) => ({ x: p.x * width, y: p.y * height })) as unknown as Quad;
 }
 
 function distance(a: Point, b: Point): number {

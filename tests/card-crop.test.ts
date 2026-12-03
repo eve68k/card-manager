@@ -2,11 +2,10 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   applyHomography,
   croppedSize,
-  detectCardQuad,
   fullQuad,
   homography,
   isConvexQuad,
-  otsuThreshold,
+  orderCorners,
   warpQuad,
   type Point,
   type Quad,
@@ -50,39 +49,11 @@ const tilted: Quad = [
   { x: 55, y: 150 },
 ];
 
-describe("detectCardQuad", () => {
-  it("暗い机に置いた明るい名刺の四隅を、左上から時計回りに見つける", () => {
-    const quad = detectCardQuad(photoOf(240, 180, tilted, 60), 240, 180);
-    expect(quad).not.toBeNull();
-    quad!.forEach((corner, i) => near(corner, tilted[i]!, 3));
-  });
-
-  it("白い机に置いた濃い色の名刺も見つける", () => {
-    const quad = detectCardQuad(photoOf(240, 180, tilted, 230, 40), 240, 180);
-    expect(quad).not.toBeNull();
-    quad!.forEach((corner, i) => near(corner, tilted[i]!, 3));
-  });
-
-  it("名刺と背景の区別がつかなければ、外れた枠を返さずに null にする", () => {
-    expect(detectCardQuad(photoOf(240, 180, null, 200), 240, 180)).toBeNull();
-  });
-
-  it("写真の中央に小さすぎるものしか写っていなければ、名刺とみなさない", () => {
-    const speck: Quad = [
-      { x: 115, y: 85 },
-      { x: 125, y: 85 },
-      { x: 125, y: 95 },
-      { x: 115, y: 95 },
-    ];
-    expect(detectCardQuad(photoOf(240, 180, speck, 60), 240, 180)).toBeNull();
-  });
-});
-
-describe("otsuThreshold", () => {
-  it("二つの明るさの間でしきい値を選ぶ", () => {
-    const t = otsuThreshold(Uint8Array.from([...Array(50).fill(30), ...Array(50).fill(220)]));
-    expect(t).toBeGreaterThanOrEqual(30);
-    expect(t).toBeLessThan(220);
+describe("orderCorners", () => {
+  it("どの順で並んでいても、左上から時計回りに並べ直す", () => {
+    const [tl, tr, br, bl] = tilted;
+    expect(orderCorners([br, tl, bl, tr])).toEqual(tilted);
+    expect(orderCorners([bl, br, tr, tl])).toEqual(tilted);
   });
 });
 

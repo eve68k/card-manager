@@ -1,11 +1,12 @@
-import { parseCardOcrResponse, type CardFields } from "./card-ocr";
+import type { Quad } from "./card-crop";
+import { parseCardOcrResponse, type CardReading } from "./card-ocr";
 import { CardOcrFailure, cardOcrFailureFromStatus } from "./card-ocr-failure";
 import type { ReadCard } from "./components/CardOcrPanel";
 
 export async function requestCardOcr(
   image: string,
   send: typeof fetch = fetch,
-): Promise<CardFields> {
+): Promise<CardReading> {
   let response: Response;
   try {
     response = await send("/api/card-ocr", {
@@ -24,22 +25,32 @@ export async function requestCardOcr(
   } catch (cause) {
     throw new CardOcrFailure("service", { cause });
   }
-  const fields = parseCardOcrResponse(body);
-  if (!fields) throw new CardOcrFailure("unreadable");
-  return fields;
+  const reading = parseCardOcrResponse(body, 1);
+  if (!reading) throw new CardOcrFailure("unreadable");
+  return reading;
 }
 
+export type PreparedCard = { image: string; located: (corners: Quad | null) => void };
+
 export function readCardWithServer(
-  prepare: (file: File) => Promise<string>,
+  prepare: (file: File) => Promise<PreparedCard>,
   send: typeof fetch = fetch,
 ): ReadCard {
   return async (file) => {
-    let image: string;
+    let prepared: PreparedCard;
     try {
-      image = await prepare(file);
+      prepared = await prepare(file);
     } catch (cause) {
       throw new CardOcrFailure("image", { cause });
     }
-    return requestCardOcr(image, send);
+    let reading: CardReading;
+    try {
+      reading = await requestCardOcr(prepared.image, send);
+    } catch (error) {
+      prepared.located(null);
+      throw error;
+    }
+    prepared.located(reading.corners);
+    return { name: reading.name, affiliation: reading.affiliation };
   };
 }

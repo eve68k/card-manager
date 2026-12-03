@@ -1,24 +1,9 @@
 import { CARD_IMAGE_MAX_EDGE } from "./card-ocr";
-import {
-  croppedSize,
-  detectCardQuad,
-  fullQuad,
-  grayscale,
-  scaleQuad,
-  warpQuad,
-  type Pixels,
-  type Quad,
-  type Size,
-} from "./card-crop";
-
-const SOURCE_MAX_EDGE = 1600;
-
-const DETECTION_MAX_EDGE = 240;
+import { croppedSize, warpQuad, type Pixels, type Quad, type Size } from "./card-crop";
 
 export type CardPhoto = {
   url: string;
   size: Size;
-  detected: Quad | null;
   pixels: Pixels;
 };
 
@@ -31,45 +16,21 @@ function canvasOf(size: Size) {
   return { canvas, context };
 }
 
-function fit(size: Size, maxEdge: number): Size {
-  const scale = Math.min(1, maxEdge / Math.max(size.width, size.height));
-  return {
-    width: Math.max(1, Math.round(size.width * scale)),
-    height: Math.max(1, Math.round(size.height * scale)),
-  };
-}
-
 export async function loadCardPhoto(file: File): Promise<CardPhoto> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const size = fit({ width: bitmap.width, height: bitmap.height }, SOURCE_MAX_EDGE);
-  const source = canvasOf(size);
-  source.context.drawImage(bitmap, 0, 0, size.width, size.height);
-  bitmap.close();
-
-  const small = fit(size, DETECTION_MAX_EDGE);
-  const detection = canvasOf(small);
-  detection.context.drawImage(source.canvas, 0, 0, small.width, small.height);
-  const quad = detectCardQuad(
-    grayscale(detection.context.getImageData(0, 0, small.width, small.height)),
-    small.width,
-    small.height,
-  );
-
-  return {
-    url: source.canvas.toDataURL("image/jpeg", 0.85),
-    size,
-    detected: quad ? scaleQuad(quad, size.width / small.width) : null,
-    pixels: source.context.getImageData(0, 0, size.width, size.height),
+  const scale = Math.min(1, CARD_IMAGE_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const size = {
+    width: Math.max(1, Math.round(bitmap.width * scale)),
+    height: Math.max(1, Math.round(bitmap.height * scale)),
   };
-}
-
-export function initialQuad(photo: Pick<CardPhoto, "detected" | "size">): Quad {
-  return photo.detected ?? fullQuad(photo.size);
-}
-
-export async function autoCropCard(file: File): Promise<{ photo: CardPhoto; image: string }> {
-  const photo = await loadCardPhoto(file);
-  return { photo, image: cropCardPhoto(photo, initialQuad(photo)) };
+  const { canvas, context } = canvasOf(size);
+  context.drawImage(bitmap, 0, 0, size.width, size.height);
+  bitmap.close();
+  return {
+    url: canvas.toDataURL("image/jpeg", 0.85),
+    size,
+    pixels: context.getImageData(0, 0, size.width, size.height),
+  };
 }
 
 export function cropCardPhoto(photo: CardPhoto, quad: Quad): string {

@@ -4,8 +4,64 @@ import {
   cardOcrRequestSchema,
   mergeCardOcr,
   parseCardOcrCompletion,
+  parseCardCorners,
   parseCardOcrResponse,
 } from "../src/card-ocr";
+
+const corners = [
+  { x: 100, y: 200 },
+  { x: 900, y: 150 },
+  { x: 950, y: 800 },
+  { x: 80, y: 850 },
+];
+const normalized = [
+  { x: 0.1, y: 0.2 },
+  { x: 0.9, y: 0.15 },
+  { x: 0.95, y: 0.8 },
+  { x: 0.08, y: 0.85 },
+];
+
+describe("parseCardCorners", () => {
+  it("0〜1000 の座標を、画像の大きさに対する割合にする", () => {
+    expect(parseCardCorners(corners)).toEqual(normalized);
+  });
+
+  it("モデルが別の順で返しても、左上から時計回りに並べ直す", () => {
+    const [tl, tr, br, bl] = corners;
+    expect(parseCardCorners([br, bl, tl, tr])).toEqual(normalized);
+  });
+
+  it("画像の外を指す座標があれば、枠として使わない", () => {
+    expect(parseCardCorners([...corners.slice(0, 3), { x: -10, y: 850 }])).toBeNull();
+    expect(parseCardCorners([...corners.slice(0, 3), { x: 80, y: 1200 }])).toBeNull();
+  });
+
+  it("四つでない、数でない、空の応答は枠として使わない", () => {
+    expect(parseCardCorners(corners.slice(0, 3))).toBeNull();
+    expect(parseCardCorners([])).toBeNull();
+    expect(parseCardCorners([...corners.slice(0, 3), { x: "80", y: 850 }])).toBeNull();
+    expect(parseCardCorners(undefined)).toBeNull();
+  });
+
+  it("一直線に並んだ角や、小さすぎる枠は名刺の枠として使わない", () => {
+    expect(
+      parseCardCorners([
+        { x: 100, y: 100 },
+        { x: 500, y: 100 },
+        { x: 900, y: 100 },
+        { x: 500, y: 101 },
+      ]),
+    ).toBeNull();
+    expect(
+      parseCardCorners([
+        { x: 500, y: 500 },
+        { x: 550, y: 500 },
+        { x: 550, y: 530 },
+        { x: 500, y: 530 },
+      ]),
+    ).toBeNull();
+  });
+});
 
 describe("parseCardOcrResponse", () => {
   it("モデルの応答に前後の文やコードブロックがあっても、JSON から名前と所属を取り出す", () => {
@@ -14,6 +70,7 @@ describe("parseCardOcrResponse", () => {
     expect(parseCardOcrResponse(response)).toEqual({
       name: "山田 太郎",
       affiliation: "株式会社サンプル 開発部",
+      corners: null,
     });
   });
 
@@ -21,6 +78,7 @@ describe("parseCardOcrResponse", () => {
     expect(parseCardOcrResponse({ name: "Hanako", affiliation: "" })).toEqual({
       name: "Hanako",
       affiliation: "",
+      corners: null,
     });
   });
 
@@ -28,10 +86,25 @@ describe("parseCardOcrResponse", () => {
     expect(parseCardOcrResponse({ name: null, affiliation: "Example Inc." })).toEqual({
       name: "",
       affiliation: "Example Inc.",
+      corners: null,
     });
   });
 
-  it("JSON がない応答や、両方とも空の応答は読み取れなかったものとする", () => {
+  it("名前と所属が空でも、名刺の四隅が分かれば切り抜きに使う", () => {
+    expect(parseCardOcrResponse({ name: "", affiliation: "", corners })).toEqual({
+      name: "",
+      affiliation: "",
+      corners: normalized,
+    });
+  });
+
+  it("おかしな四隅は捨て、名前と所属だけを使う", () => {
+    expect(
+      parseCardOcrResponse({ name: "Hanako", affiliation: "", corners: [{ x: 1, y: 2 }] }),
+    ).toEqual({ name: "Hanako", affiliation: "", corners: null });
+  });
+
+  it("JSON がない応答や、名前も所属も四隅も無い応答は読み取れなかったものとする", () => {
     expect(parseCardOcrResponse("読み取れませんでした")).toBeNull();
     expect(parseCardOcrResponse('{"name": "", "affiliation": " "}')).toBeNull();
     expect(parseCardOcrResponse("{壊れた JSON}")).toBeNull();
@@ -93,6 +166,12 @@ describe("cardOcrRequest", () => {
     expect(request.response_format.type).toBe("json_schema");
     expect(request.chat_template_kwargs.enable_thinking).toBe(false);
   });
+
+  it("名前と所属と同じ呼び出しで、名刺の四隅も返させる", () => {
+    const { schema } = cardOcrRequest("data:image/jpeg;base64,/9j/AA==").response_format
+      .json_schema;
+    expect(schema.required).toContain("corners");
+  });
 });
 
 describe("parseCardOcrCompletion", () => {
@@ -105,6 +184,7 @@ describe("parseCardOcrCompletion", () => {
     expect(parseCardOcrCompletion(output)).toEqual({
       name: "山田 太郎",
       affiliation: "株式会社サンプル",
+      corners: null,
     });
   });
 

@@ -1,8 +1,8 @@
 import { isVoidActionError, type ActionResult } from "@void/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Quad } from "../card-crop";
 import { usePendingTask } from "../pending";
-import { CardCropEditor, type CropPhoto } from "./CardCropEditor";
+import { CardCropEditor, type CardFrame, type CropPhoto } from "./CardCropEditor";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { Spinner } from "./PendingButton";
 
@@ -32,6 +32,7 @@ export function CardImageSection<P extends CropPhoto>({
   src,
   alt,
   load,
+  locate,
   crop,
   save,
   remove,
@@ -39,6 +40,7 @@ export function CardImageSection<P extends CropPhoto>({
   src: string | null;
   alt: string;
   load: (file: File) => Promise<P>;
+  locate: (photo: P) => Promise<Quad | null>;
   crop: (photo: P, quad: Quad) => string;
   save: (image: string) => Promise<ActionResult>;
   remove: () => Promise<ActionResult>;
@@ -46,16 +48,35 @@ export function CardImageSection<P extends CropPhoto>({
   const upload = usePendingTask<"load" | "save">();
   const [error, setError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<P | null>(null);
+  const [frame, setFrame] = useState<CardFrame>({ status: "reading" });
+  const shown = useRef<P | null>(null);
+  const show = (next: P | null) => {
+    shown.current = next;
+    setPhoto(next);
+  };
   const uploading = upload.pendingKey !== null;
 
   const start = (file: File) =>
     upload.run("load", async () => {
       setError(null);
+      let loaded: P;
       try {
-        setPhoto(await load(file));
+        loaded = await load(file);
       } catch {
         setError(CARD_IMAGE_MESSAGES.image);
+        return;
       }
+      setFrame({ status: "reading" });
+      show(loaded);
+      locate(loaded).then(
+        (corners) => {
+          if (shown.current === loaded)
+            setFrame(corners ? { status: "located", corners } : { status: "notFound" });
+        },
+        () => {
+          if (shown.current === loaded) setFrame({ status: "notFound" });
+        },
+      );
     });
 
   const confirm = (current: P, quad: Quad) =>
@@ -70,7 +91,7 @@ export function CardImageSection<P extends CropPhoto>({
       }
       const message = await failureMessage(CARD_IMAGE_MESSAGES.save, () => save(image));
       setError(message);
-      if (message === null) setPhoto(null);
+      if (message === null) show(null);
     });
 
   if (photo) {
@@ -78,11 +99,13 @@ export function CardImageSection<P extends CropPhoto>({
       <section className="detail-section card-image">
         <h2>名刺</h2>
         <CardCropEditor
+          key={photo.url}
           photo={photo}
+          frame={frame}
           confirmLabel="切り抜いて保存"
           pending={upload.isPending("save")}
           onConfirm={(quad) => void confirm(photo, quad)}
-          onCancel={() => setPhoto(null)}
+          onCancel={() => show(null)}
         />
         {error && (
           <p className="field-error" role="alert">
