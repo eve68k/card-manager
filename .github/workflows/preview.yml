@@ -13,7 +13,7 @@ permissions:
 
 env:
   CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
-  PREVIEW_ALIAS: pr-${{ github.event.pull_request.number }}
+  PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
   PREVIEW_DB: card-manager-pr-${{ github.event.pull_request.number }}
   PREVIEW_KV: card-manager-pr-${{ github.event.pull_request.number }}
 
@@ -55,32 +55,28 @@ jobs:
             exit 1
           fi
           echo "PREVIEW_KV_ID=$id" >> "$GITHUB_ENV"
-      - name: Write a wrangler config that uploads a version without promoting it to production
+      - name: Write a wrangler config whose top level and previews block both point at the per-PR resources
         run: |
-          jq \
-            --arg name "$PREVIEW_DB" \
-            --arg id "$PREVIEW_DB_ID" \
-            --arg kv_id "$PREVIEW_KV_ID" \
-            --arg migrations "$GITHUB_WORKSPACE/db/migrations" \
-            'del(.routes)
-             | .d1_databases |= map(
-                 if .binding == "DB"
-                 then .database_name = $name | .database_id = $id | .migrations_dir = $migrations
-                 else . end)
-             | .kv_namespaces |= map(if .binding == "KV" then .id = $kv_id else . end)' \
-            dist/ssr/wrangler.json > dist/ssr/wrangler.preview.json
+          node scripts/preview-wrangler-config.ts \
+            --input dist/ssr/wrangler.json \
+            --output dist/ssr/wrangler.preview.json \
+            --database-name "$PREVIEW_DB" \
+            --database-id "$PREVIEW_DB_ID" \
+            --kv-id "$PREVIEW_KV_ID" \
+            --migrations-dir "$GITHUB_WORKSPACE/db/migrations"
       - name: Apply migrations
         run: pnpm exec wrangler d1 migrations apply DB --remote -c dist/ssr/wrangler.preview.json
-      - name: Upload preview version
+      - name: Deploy Workers Preview
         env:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
         run: |
-          pnpm exec wrangler versions upload \
+          pnpm exec wrangler preview \
             -c dist/ssr/wrangler.preview.json \
-            --preview-alias "$PREVIEW_ALIAS" \
-            --tag "$PREVIEW_ALIAS" \
+            --name "$PREVIEW_NAME" \
+            --ignore-base-config \
+            --tag "$PREVIEW_NAME" \
             --message "PR #${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }}"
-          url="$(jq -r 'select(.type == "version-upload") | .preview_alias_url' "$WRANGLER_OUTPUT_FILE_PATH")"
+          url="$(jq -er 'select(.type == "preview") | .preview_urls[0]' "$WRANGLER_OUTPUT_FILE_PATH")"
           echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
       - name: Comment preview URL
         env:
@@ -107,6 +103,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
+      - name: Delete Workers Preview
+        run: pnpm exec wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation
       - name: Delete preview database
         run: |
           if pnpm exec wrangler d1 list --json | jq -e --arg name "$PREVIEW_DB" 'any(.[]; .name == $name)' > /dev/null; then
