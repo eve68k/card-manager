@@ -5,11 +5,12 @@ import config from "../void.config";
 
 const cloudflare = config.cloudflare ?? {};
 const previewWorkflow = parse(readFileSync(".github/workflows/preview.yml", "utf8")) as {
+  on: { workflow_dispatch?: { inputs: Record<string, { type: string; required: boolean }> } };
   env: Record<string, string>;
-  jobs: { deploy: { steps: Step[] }; cleanup: { steps: Step[] } };
+  jobs: { deploy: { steps: Step[] }; cleanup: { if: string; steps: Step[] } };
 };
 
-type Step = { name?: string; run?: string };
+type Step = { name?: string; id?: string; if?: string; run?: string };
 
 function workflowSteps(file: string, job: string): Step[] {
   const workflow = parse(readFileSync(`.github/workflows/${file}`, "utf8")) as {
@@ -95,11 +96,51 @@ describe("Cloudflareへのデプロイ設定", () => {
   it("PRのプレビューはWorkers Previewsで作り、PR番号の名前で更新・削除する", () => {
     const deploy = previewWorkflow.jobs.deploy.steps.map((step) => step.run ?? "").join("\n");
     const cleanup = previewWorkflow.jobs.cleanup.steps.map((step) => step.run ?? "").join("\n");
-    expect(previewWorkflow.env.PREVIEW_NAME).toBe("pr-${{ github.event.pull_request.number }}");
+    expect(previewWorkflow.env.PREVIEW_NAME).toBe(
+      "pr-${{ github.event.pull_request.number || inputs.pr_number }}",
+    );
     expect(deploy).toMatch(/wrangler preview\s+\\/);
     expect(deploy).toContain('--name "$PREVIEW_NAME"');
     expect(deploy).not.toContain("versions upload");
-    expect(cleanup).toContain('wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation');
+    expect(cleanup).toContain(
+      'wrangler preview delete --worker-name "$WORKER_NAME" --name "$PREVIEW_NAME" --skip-confirmation',
+    );
+  });
+
+  it("PRを閉じたときはビルドしないので、Previewを消すWorker名は本番のWorker名をワークフローで渡す", () => {
+    expect(previewWorkflow.env.WORKER_NAME).toBe(cloudflare.name);
+  });
+
+  it("Previewの削除に失敗しても、PR用のD1とKVの削除は続けて実行する", () => {
+    const steps = previewWorkflow.jobs.cleanup.steps;
+    const deletePreview = steps.find((s) => s.run?.includes("wrangler preview delete"));
+    const later = steps.filter(
+      (s) => s.run?.includes("d1 delete") || s.run?.includes("kv namespace delete"),
+    );
+    expect(later).toHaveLength(2);
+    for (const step of later) {
+      expect(step.if).toContain("!cancelled()");
+      expect(step.if).toContain(`steps.${deletePreview?.id}.outcome != 'skipped'`);
+    }
+  });
+
+  it("後片付けに失敗したPRのリソースを、PR番号を指定して手で消せる", () => {
+    expect(previewWorkflow.on.workflow_dispatch?.inputs.pr_number).toMatchObject({
+      type: "number",
+      required: true,
+    });
+    expect(previewWorkflow.jobs.cleanup.if).toContain("github.event_name == 'workflow_dispatch'");
+    expect(previewWorkflow.env.PREVIEW_DB).toBe(
+      "card-manager-pr-${{ github.event.pull_request.number || inputs.pr_number }}",
+    );
+    expect(previewWorkflow.env.PREVIEW_KV).toBe(previewWorkflow.env.PREVIEW_DB);
+  });
+
+  it("手で後片付けを実行しても、開いているPRのリソースは消さない", () => {
+    const [guard] = previewWorkflow.jobs.cleanup.steps;
+    expect(guard?.if).toBe("github.event_name == 'workflow_dispatch'");
+    expect(guard?.run).toContain('[ "$state" = "OPEN" ]');
+    expect(guard?.run).toContain("exit 1");
   });
 
   it("PRのプレビューは、ビルドしたwrangler.jsonをPR用のリソースに向けた設定でマイグレーションとデプロイをする", () => {
