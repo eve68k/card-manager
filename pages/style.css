@@ -8,6 +8,9 @@
   --accent-text: #fff;
   --accent-soft: #ecebfd;
   --danger: #c0262d;
+  --warning-text: #6b4a00;
+  --warning-soft: #fff6db;
+  --warning-border: #f0d68a;
   --radius: 12px;
   --tap: 44px;
   --input-font-size-without-ios-zoom: 16px;
@@ -35,6 +38,9 @@
     --accent-text: #121317;
     --accent-soft: #2a2950;
     --danger: #ff7a7f;
+    --warning-text: #f5d58a;
+    --warning-soft: #2e2612;
+    --warning-border: #5c4a1c;
   }
 }
 
@@ -798,4 +804,20 @@ footer.detail-actions {
   flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
+}
+
+.usage-banner {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  color: var(--warning-text);
+  background: var(--warning-soft);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius);
+}
+
+.usage-banner p {
+  margin: 0;
 }

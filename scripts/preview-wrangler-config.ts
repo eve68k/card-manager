@@ -29,11 +29,11 @@ const IGNORED_BY_PREVIEW = new Set([
   "rules",
 ]);
 
-const COPIED_TO_PREVIEW = new Set(["observability", "ai"]);
+const COPIED_TO_PREVIEW = new Set(["observability", "ai", "vars"]);
 
 const REPLACED_FOR_PREVIEW = new Set(["d1_databases", "kv_namespaces", "r2_buckets"]);
 
-const PRODUCTION_ONLY = new Set(["routes"]);
+const PRODUCTION_ONLY = new Set(["routes", "triggers"]);
 
 export function unsupportedKeys(config: WranglerConfig): string[] {
   return Object.keys(config).filter(

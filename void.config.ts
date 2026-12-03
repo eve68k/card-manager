@@ -14,6 +14,11 @@ export default defineConfig({
   },
   worker: {
     compatibility_date: "2026-02-24",
+    vars: {
+      CLOUDFLARE_ACCOUNT_ID: "26f8a373d52d06677bba9537fd885e72",
+      R2_WARN_RATIO: "0.8",
+      R2_BLOCK_RATIO: "0.95",
+    },
   },
   cloudflare: {
     name: "card-manager",

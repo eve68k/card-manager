@@ -4,6 +4,7 @@ import { scaleQuad } from "../../../src/card-crop";
 import { requestCardOcr } from "../../../src/card-ocr-client";
 import { cropCardPhoto, loadCardPhoto, type CardPhoto } from "../../../src/card-photo";
 import { CardImageSection } from "../../../src/components/CardImageSection";
+import { R2UsageBanner } from "../../../src/components/R2UsageBanner";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
 import { usesUnavatar } from "../../../src/avatar";
 import { SocialAvatar } from "../../../src/components/SocialAvatar";
@@ -16,7 +17,7 @@ async function locateCard(photo: CardPhoto) {
   return corners ? scaleQuad(corners, photo.size) : null;
 }
 
-export default function ContactPage({ contact }: Props) {
+export default function ContactPage({ contact, r2Notices }: Props) {
   const params = { id: contact.id };
   const actionParams = { id: String(contact.id) };
 
@@ -35,6 +36,8 @@ export default function ContactPage({ contact }: Props) {
           </p>
         )}
       </header>
+
+      <R2UsageBanner notices={r2Notices} />
 
       <CardImageSection
         src={contact.cardImageUrl}
