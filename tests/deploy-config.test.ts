@@ -1,31 +1,43 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { parse } from "yaml";
-import config from "../void.config";
+import { cardManagerConfig } from "../void.config";
 
-const cloudflare = config.cloudflare ?? {};
+const deployEnv = {
+  CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
+  CLOUDFLARE_WORKER_NAME: "card-manager",
+  CLOUDFLARE_D1_DATABASE_ID: "00000000-0000-4000-8000-000000000000",
+  CLOUDFLARE_KV_NAMESPACE_ID: "fedcba9876543210fedcba9876543210",
+  CLOUDFLARE_R2_BUCKET_NAME: "example-card-images",
+  CLOUDFLARE_CUSTOM_DOMAIN: "cards.example.com",
+};
+const cloudflare = cardManagerConfig(deployEnv).cloudflare ?? {};
+const local = cardManagerConfig({});
 const previewWorkflow = parse(readFileSync(".github/workflows/preview.yml", "utf8")) as {
   concurrency: { group: string };
   env: Record<string, string>;
-  jobs: { deploy: { steps: Step[] } };
+  jobs: { deploy: Job };
 };
 const cleanupWorkflow = parse(readFileSync(".github/workflows/preview-cleanup.yml", "utf8")) as {
   on: { workflow_dispatch?: { inputs: Record<string, { type: string; required: boolean }> } };
   concurrency: { group: string };
   env: Record<string, string>;
-  jobs: { cleanup: { if: string; steps: Step[] } };
+  jobs: { cleanup: Job & { if: string } };
 };
 
-type Step = { name?: string; id?: string; if?: string; run?: string };
+type Step = { name?: string; id?: string; if?: string; run?: string; env?: Record<string, string> };
+type Job = { env?: Record<string, string>; steps: Step[] };
+
+function workflowJobs(file: string): Record<string, Job> {
+  return (parse(readFileSync(`.github/workflows/${file}`, "utf8")) as { jobs: Record<string, Job> })
+    .jobs;
+}
 
 function workflowSteps(file: string, job: string): Step[] {
-  const workflow = parse(readFileSync(`.github/workflows/${file}`, "utf8")) as {
-    jobs: Record<string, { steps: Step[] }>;
-  };
-  return workflow.jobs[job]?.steps ?? [];
+  return workflowJobs(file)[job]?.steps ?? [];
 }
 
 function runsAfter(steps: Step[], command: string, check: string): boolean {
@@ -37,8 +49,15 @@ function runsAfter(steps: Step[], command: string, check: string): boolean {
 const LOCK_CHECK = "node scripts/check-void-lock.ts";
 
 describe("Cloudflareへのデプロイ設定", () => {
-  it("Accessで保護していないworkers.devからは公開しない", () => {
+  it("独自ドメインがあれば、Accessで保護していないworkers.devからは公開しない", () => {
     expect(cloudflare.workers_dev).toBe(false);
+  });
+
+  it("独自ドメインが無ければ、workers.devで公開する", () => {
+    const { CLOUDFLARE_CUSTOM_DOMAIN: _, ...withoutDomain } = deployEnv;
+    const config = cardManagerConfig(withoutDomain).cloudflare;
+    expect(config?.workers_dev).toBe(true);
+    expect(config).not.toHaveProperty("routes");
   });
 
   it("workers_devを無効にしてもPRのプレビューURLは有効のままにする", () => {
@@ -46,15 +65,55 @@ describe("Cloudflareへのデプロイ設定", () => {
   });
 
   it("ダッシュボードで追加したカスタムドメインを、デプロイ時のルート同期で外さない", () => {
-    expect(cloudflare.routes).toContainEqual({
-      pattern: "card-man.cloud-ae.dev",
-      custom_domain: true,
-    });
+    expect(cloudflare.routes).toContainEqual({ pattern: "cards.example.com", custom_domain: true });
   });
 
-  it("本番とプレビューを同じCloudflareアカウントにデプロイする", () => {
-    expect(cloudflare.account_id).toMatch(/^[0-9a-f]{32}$/);
-    expect(previewWorkflow.env.CLOUDFLARE_ACCOUNT_ID).toBe(cloudflare.account_id);
+  it("デプロイ先のアカウントとWorker名を環境変数から受け取り、R2使用量の確認にも同じアカウントを渡す", () => {
+    expect(cloudflare.account_id).toBe(deployEnv.CLOUDFLARE_ACCOUNT_ID);
+    expect(cloudflare.name).toBe(deployEnv.CLOUDFLARE_WORKER_NAME);
+    expect(cardManagerConfig(deployEnv).worker?.vars?.CLOUDFLARE_ACCOUNT_ID).toBe(
+      deployEnv.CLOUDFLARE_ACCOUNT_ID,
+    );
+  });
+
+  it("環境変数が無い手元のビルドでは、アカウントと独自ドメインを持たず、IDはvoidが手元用とみなす値にする", () => {
+    expect(local.cloudflare).not.toHaveProperty("account_id");
+    expect(local.cloudflare).not.toHaveProperty("routes");
+    expect(local.cloudflare?.name).toBe("local");
+    expect(local.cloudflare?.d1_databases?.[0]?.database_id).toBe("local");
+    expect(local.cloudflare?.kv_namespaces?.[0]?.id).toBe("local");
+    expect(local.cloudflare?.r2_buckets?.[0]?.bucket_name).toBe("default");
+    expect(local.worker?.vars).not.toHaveProperty("CLOUDFLARE_ACCOUNT_ID");
+  });
+
+  it("void.config.ts・void.lock.json・ワークフローに、アカウントIDやリソースIDを直接書かない", () => {
+    const files = [
+      "void.config.ts",
+      "void.lock.json",
+      ...readdirSync(".github/workflows").map((file) => `.github/workflows/${file}`),
+    ];
+    const id = /\b[0-9a-f]{32}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/u;
+    for (const file of files) {
+      expect({ file, id: readFileSync(file, "utf8").match(id)?.[0] }).toEqual({
+        file,
+        id: undefined,
+      });
+    }
+  });
+
+  it("本番・プレビュー・後片付け・トークン更新は、同じSecretのCloudflareアカウントとWorker名を使う", () => {
+    const jobs = [
+      workflowJobs("void-deploy.yml").deploy,
+      workflowJobs("preview.yml").deploy,
+      workflowJobs("preview-cleanup.yml").cleanup,
+      ...Object.values(workflowJobs("refresh-service-token.yml")),
+    ];
+    for (const job of jobs) {
+      expect(job?.env?.CLOUDFLARE_ACCOUNT_ID).toBe("${{ secrets.CLOUDFLARE_ACCOUNT_ID }}");
+    }
+    for (const job of jobs.slice(0, 3)) {
+      expect(job?.env?.CLOUDFLARE_WORKER_NAME).toBe("${{ secrets.CLOUDFLARE_WORKER_NAME }}");
+    }
   });
 
   it("例外・5xx・console.errorをWorkers Issuesでまとめて追えるようにする", () => {
@@ -74,22 +133,66 @@ describe("Cloudflareへのデプロイ設定", () => {
     expect(cloudflare.observability?.redact_query_string).toBe(true);
   });
 
-  it("本番のKVはタイトルで探さず、固定したIDで解決する", () => {
+  it("本番のKVはタイトルで探さず、環境変数で渡したIDで解決する", () => {
     expect(cloudflare.kv_namespaces).toContainEqual({
       binding: "KV",
-      id: expect.stringMatching(/^[0-9a-f]{32}$/),
+      id: deployEnv.CLOUDFLARE_KV_NAMESPACE_ID,
     });
   });
 
-  it("本番のD1もIDで固定し、どのIDに向くかをコードで読めるようにする", () => {
+  it("本番のD1も名前で探さず、環境変数で渡したIDで解決する", () => {
     expect(cloudflare.d1_databases).toContainEqual(
-      expect.objectContaining({
-        binding: "DB",
-        database_id: expect.stringMatching(
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-        ),
-      }),
+      expect.objectContaining({ binding: "DB", database_id: deployEnv.CLOUDFLARE_D1_DATABASE_ID }),
     );
+  });
+
+  it("本番deployは、IDを渡すSecretが足りなければ最初のステップで止め、void にリソースを作らせない", () => {
+    const [guard] = workflowSteps("void-deploy.yml", "deploy");
+    for (const name of [
+      "CLOUDFLARE_API_TOKEN",
+      "CF_ACCESS_CLIENT_ID",
+      "CF_ACCESS_CLIENT_SECRET",
+      "CLOUDFLARE_ACCOUNT_ID",
+      "CLOUDFLARE_WORKER_NAME",
+      "CLOUDFLARE_D1_DATABASE_ID",
+      "CLOUDFLARE_KV_NAMESPACE_ID",
+      "CLOUDFLARE_R2_BUCKET_NAME",
+    ]) {
+      expect(guard?.run).toContain(name);
+    }
+  });
+
+  it.each([
+    ["void-deploy.yml", "deploy"],
+    ["preview.yml", "deploy"],
+    ["preview-cleanup.yml", "cleanup"],
+    ["refresh-service-token.yml", "refresh"],
+    ["refresh-service-token.yml", "check-deploy-token"],
+  ])("%s の %s は、使う Secret をすべて最初のステップで確かめる", (file, jobName) => {
+    const job = workflowJobs(file)[jobName];
+    const optional = new Set(["CLOUDFLARE_CUSTOM_DOMAIN"]);
+    const referenced = [job?.env ?? {}, ...(job?.steps ?? []).map((step) => step.env ?? {})]
+      .flatMap((env) => Object.values(env))
+      .flatMap((value) => [...value.matchAll(/secrets\.(\w+)/gu)].map((match) => match[1] ?? ""))
+      .filter((name) => !optional.has(name));
+    const [guard] = job?.steps ?? [];
+    for (const name of new Set(referenced)) {
+      expect({ name, checked: guard?.run?.includes(name) }).toEqual({ name, checked: true });
+    }
+  });
+
+  it.each([
+    { label: "すべてそろっていれば先へ進む", env: { A: "a", B: "b" }, status: 0 },
+    { label: "足りなければ、足りない名前を示して失敗する", env: { A: "a" }, status: 1 },
+  ])("Secretの確認は、$label", ({ env, status }) => {
+    const [guard] = workflowSteps("void-deploy.yml", "deploy");
+    const script = (guard?.run ?? "exit 99").replace(/for name in [^;]+;/u, "for name in A B;");
+    const result = spawnSync("bash", ["-e", "-c", script], {
+      env: { PATH: process.env.PATH, ...env },
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(status);
+    if (status === 1) expect(result.stdout).toContain(" B");
   });
 
   it("本番deployの後にvoid.lock.jsonの差分を検査し、記録されていないリソースに気づけるようにする", () => {
@@ -113,12 +216,16 @@ describe("Cloudflareへのデプロイ設定", () => {
     expect(deploy).toContain('--name "$PREVIEW_NAME"');
     expect(deploy).not.toContain("versions upload");
     expect(cleanup).toContain(
-      'wrangler preview delete --worker-name "$WORKER_NAME" --name "$PREVIEW_NAME" --skip-confirmation',
+      'wrangler preview delete --worker-name "$CLOUDFLARE_WORKER_NAME" --name "$PREVIEW_NAME" --skip-confirmation',
     );
   });
 
-  it("PRを閉じたときはビルドしないので、Previewを消すWorker名は本番のWorker名をワークフローで渡す", () => {
-    expect(cleanupWorkflow.env.WORKER_NAME).toBe(cloudflare.name);
+  it("PRを閉じたときはビルドしないので、Previewを消すWorker名は本番と同じSecretから渡す", () => {
+    expect(cleanupWorkflow.jobs.cleanup.env?.CLOUDFLARE_WORKER_NAME).toBe(
+      "${{ secrets.CLOUDFLARE_WORKER_NAME }}",
+    );
+    const cleanup = cleanupWorkflow.jobs.cleanup.steps.map((step) => step.run ?? "").join("\n");
+    expect(cleanup).toContain('--worker-name "$CLOUDFLARE_WORKER_NAME"');
   });
 
   it.each([
@@ -192,25 +299,36 @@ describe("Cloudflareへのデプロイ設定", () => {
     expect(bucketStep).toContain("FROM contact_card_images");
   });
 
-  it("本番の名刺画像は、バインディング名STORAGEで名前を固定したR2バケットに置く", () => {
+  it("本番の名刺画像は、バインディング名STORAGEで、環境変数で渡した名前のR2バケットに置く", () => {
     expect(cloudflare.r2_buckets).toEqual([
-      { binding: "STORAGE", bucket_name: "card-manager-card-images" },
+      { binding: "STORAGE", bucket_name: deployEnv.CLOUDFLARE_R2_BUCKET_NAME },
     ]);
   });
 
   it("void deployは設定に書いたR2バケットを作らないので、本番deployの前に同じ名前のバケットを用意する", () => {
-    const deploy = parse(readFileSync(".github/workflows/void-deploy.yml", "utf8")) as {
-      jobs: { deploy: { steps: (Step & { env?: Record<string, string> })[] } };
-    };
-    const steps = deploy.jobs.deploy.steps;
+    const job = workflowJobs("void-deploy.yml").deploy;
+    const steps = job?.steps ?? [];
     const ensure = steps.find((s) => s.run?.includes("r2 bucket create"));
-    expect(ensure?.env?.BUCKET).toBe(cloudflare.r2_buckets?.[0]?.bucket_name);
-    expect(ensure?.env?.CLOUDFLARE_ACCOUNT_ID).toBe(cloudflare.account_id);
+    expect(job?.env?.CLOUDFLARE_R2_BUCKET_NAME).toBe("${{ secrets.CLOUDFLARE_R2_BUCKET_NAME }}");
+    expect(ensure?.run).toContain('r2 bucket create "$CLOUDFLARE_R2_BUCKET_NAME"');
     expect(runsAfter(steps, "r2 bucket create", "void deploy")).toBe(true);
   });
 
+  it("本番deployの直前に同じ環境変数でビルドしたlockと、deploy後のlockを比べる", () => {
+    const steps = workflowSteps("void-deploy.yml", "deploy");
+    const before = "$RUNNER_TEMP/void.lock.before-deploy.json";
+    const build = steps.find((s) => s.run?.includes("pnpm build"))?.run ?? "";
+    expect(build.indexOf("pnpm build")).toBeLessThan(
+      build.indexOf(`cp void.lock.json "${before}"`),
+    );
+    expect(runsAfter(steps, `cp void.lock.json "${before}"`, "void deploy")).toBe(true);
+    expect(steps.find((s) => s.run?.startsWith(LOCK_CHECK))?.run).toBe(
+      `${LOCK_CHECK} --built-before-deploy "${before}"`,
+    );
+  });
+
   it("手で後片付けを実行しても、開いているPRのリソースは消さない", () => {
-    const [guard] = cleanupWorkflow.jobs.cleanup.steps;
+    const guard = cleanupWorkflow.jobs.cleanup.steps.find((s) => s.if !== undefined);
     expect(guard?.if).toBe("github.event_name == 'workflow_dispatch'");
     expect(guard?.run).toContain('[ "$state" = "OPEN" ]');
     expect(guard?.run).toContain("exit 1");

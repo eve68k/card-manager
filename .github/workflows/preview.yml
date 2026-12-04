@@ -19,8 +19,6 @@ permissions:
   pull-requests: write
 
 env:
-  CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
-  WORKER_NAME: card-manager
   PR_NUMBER: ${{ github.event.pull_request.number }}
   PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
   PREVIEW_DB: card-manager-pr-${{ github.event.pull_request.number }}
@@ -33,11 +31,23 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_WORKER_NAME: ${{ secrets.CLOUDFLARE_WORKER_NAME }}
     steps:
+      - name: Fail when a required secret is not set
+        run: |
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_WORKER_NAME; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=GitHub Secrets が足りません::Settings > Secrets and variables > Actions に次を登録してください:$missing"
+            exit 1
+          fi
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
-      - name: Build
+      - name: Build the production Worker that the preview is attached to
         run: pnpm build
       - name: Ensure a per-PR database so PR migrations never touch production
         run: |

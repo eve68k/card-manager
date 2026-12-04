@@ -18,8 +18,6 @@ permissions:
   pull-requests: read
 
 env:
-  CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
-  WORKER_NAME: card-manager
   PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
   PREVIEW_NAME: pr-${{ github.event.pull_request.number || inputs.pr_number }}
   PREVIEW_DB: card-manager-pr-${{ github.event.pull_request.number || inputs.pr_number }}
@@ -32,7 +30,19 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_WORKER_NAME: ${{ secrets.CLOUDFLARE_WORKER_NAME }}
     steps:
+      - name: Fail when a required secret is not set
+        run: |
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_WORKER_NAME; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=GitHub Secrets が足りません::Settings > Secrets and variables > Actions に次を登録してください:$missing"
+            exit 1
+          fi
       - name: Refuse to delete the resources of a PR that is still open
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -49,7 +59,7 @@ jobs:
       - name: Delete Workers Preview
         id: delete-preview
         run: |
-          if output="$(pnpm exec wrangler preview delete --worker-name "$WORKER_NAME" --name "$PREVIEW_NAME" --skip-confirmation 2>&1)"; then
+          if output="$(pnpm exec wrangler preview delete --worker-name "$CLOUDFLARE_WORKER_NAME" --name "$PREVIEW_NAME" --skip-confirmation 2>&1)"; then
             echo "$output"
             exit 0
           fi

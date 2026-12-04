@@ -14,7 +14,7 @@ import {
 import { DEFAULT_R2_USAGE_THRESHOLDS, uploadsBlocked, type R2UsageSnapshot } from "../src/r2-usage";
 
 const now = new Date("2026-12-03T06:07:00Z");
-const accountId = "26f8a373d52d06677bba9537fd885e72";
+const accountId = "0123456789abcdef0123456789abcdef";
 const vars = { CLOUDFLARE_ACCOUNT_ID: accountId, R2_WARN_RATIO: "0.8", R2_BLOCK_RATIO: "0.95" };
 
 function response(storage: [string, number][], operations: [string, number][]): R2UsageResponse {
@@ -70,7 +70,7 @@ describe("usageFromResponse", () => {
     const usage = usageFromResponse(
       response(
         [
-          ["card-manager-card-images", 1000],
+          ["example-card-images", 1000],
           ["card-manager-pr-1", 500],
         ],
         [
