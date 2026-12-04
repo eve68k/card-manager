@@ -5,8 +5,7 @@ import {
   CARD_OCR_MODEL,
   cardOcrRequest,
   cardOcrRequestSchema,
-  cornerConfidences,
-  parseCardOcrAnswers,
+  readCardOcrOutput,
 } from "../../src/card-ocr";
 import { clairicOutputSchema } from "../../src/clairic";
 
@@ -23,28 +22,13 @@ export const POST = defineHandler.withValidator({
       });
       return c.json({ error: "unreadable" as const }, 422);
     }
-    const { answers, truncated, usage } = output.data;
-    const confidences = cornerConfidences(answers);
-    const fields = parseCardOcrAnswers(output.data);
-    const summary = {
-      model: CARD_OCR_MODEL,
-      truncated,
-      passes: usage.passes,
-      inputTokens: usage.input_tokens,
-      minCornerConfidence: Math.min(...confidences),
-      corners: fields?.corners ? "used" : "rejected",
-    };
-    if (!fields) {
-      console.error("card-ocr: unreadable model output", {
-        ...summary,
-        failures: Object.entries(answers)
-          .filter(([, answer]) => answer.failure_reason)
-          .map(([name, answer]) => `${name}: ${answer.failure_reason}`),
-      });
+    const { reading, log } = readCardOcrOutput(output.data);
+    if (!reading) {
+      console.error("card-ocr: unreadable model output", log);
       return c.json({ error: "unreadable" as const }, 422);
     }
-    console.log("card-ocr: read", summary);
-    return c.json(fields);
+    console.log("card-ocr: read", log);
+    return c.json(reading);
   } catch (error) {
     if (error instanceof UsageLimit) {
       console.error("card-ocr: usage limit", { model: CARD_OCR_MODEL, reason: error.reason });

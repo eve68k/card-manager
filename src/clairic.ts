@@ -8,15 +8,16 @@ export type ClairicTextField = {
   maxLength?: number;
 };
 
-export type ClairicNumberField = {
-  type: "number";
+export type ClairicEstimateField = {
+  type: "estimate";
   instructions?: string;
-  integer?: boolean;
-  minimum?: number;
-  maximum?: number;
+  min: number;
+  max: number;
+  step?: number;
+  scale?: "linear" | "log";
 };
 
-export type ClairicField = ClairicTextField | ClairicNumberField;
+export type ClairicField = ClairicTextField | ClairicEstimateField;
 
 export type ClairicImage = {
   content_type: string;
@@ -37,6 +38,9 @@ export const clairicAnswerSchema = z.object({
   valid: z.boolean().optional(),
   confidence: z.number().optional(),
   failure_reason: z.string().optional(),
+  median: z.number().optional().catch(undefined),
+  p10: z.number().optional().catch(undefined),
+  p90: z.number().optional().catch(undefined),
 });
 
 export type ClairicAnswer = z.infer<typeof clairicAnswerSchema>;

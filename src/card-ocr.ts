@@ -38,48 +38,58 @@ const cardReadingSchema = z.object({
   corners: z.unknown().optional(),
 });
 
+export type CardCornersRejection = "missing" | "spread" | "outside" | "not_convex" | "too_small";
+
+type CardCornersCheck = { quad: Quad } | { rejected: CardCornersRejection };
+
+function checkCardCorners(points: readonly Point[], scale: number): CardCornersCheck {
+  const scaled = points.map(({ x, y }) => ({ x: x / scale, y: y / scale }));
+  if (scaled.some(({ x, y }) => ![x, y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1)))
+    return { rejected: "outside" };
+  const quad = orderCorners(scaled);
+  if (!isConvexQuad(quad)) return { rejected: "not_convex" };
+  if (quadArea(quad) < MIN_CARD_AREA_RATIO) return { rejected: "too_small" };
+  return { quad };
+}
+
 export function parseCardCorners(value: unknown, scale = CARD_CORNER_SCALE): Quad | null {
   const parsed = z.array(cornerSchema).length(4).safeParse(value);
   if (!parsed.success) return null;
-  const points = parsed.data.map(({ x, y }) => ({ x: x / scale, y: y / scale }));
-  if (points.some(({ x, y }) => ![x, y].every((v) => Number.isFinite(v) && v >= 0 && v <= 1)))
-    return null;
-  const quad = orderCorners(points);
-  if (!isConvexQuad(quad) || quadArea(quad) < MIN_CARD_AREA_RATIO) return null;
-  return quad;
+  const check = checkCardCorners(parsed.data, scale);
+  return "quad" in check ? check.quad : null;
 }
 
-const CARD_CORNERS = [
-  ["top_left", "top-left"],
-  ["top_right", "top-right"],
-  ["bottom_right", "bottom-right"],
-  ["bottom_left", "bottom-left"],
-] as const;
+const CARD_CORNERS = ["top_left", "top_right", "bottom_right", "bottom_left"] as const;
+
+type CardCornerName = (typeof CARD_CORNERS)[number];
 
 const AXES = [
   ["x", "horizontal", "left edge", "right edge"],
   ["y", "vertical", "top edge", "bottom edge"],
 ] as const;
 
-export const MIN_CORNER_CONFIDENCE = 0.1;
+export const CORNER_ESTIMATE_STEP = 2;
+
+export const MAX_CORNER_SPREAD = 50;
 
 const NAME_MAX_LENGTH = 100;
 const AFFILIATION_MAX_LENGTH = 200;
 
-function cornerFieldName(corner: string, axis: string): string {
+function cornerFieldName(corner: CardCornerName, axis: "x" | "y"): string {
   return `corner_${corner}_${axis}`;
 }
 
 function cornerFields(): Record<string, ClairicField> {
   const fields: Record<string, ClairicField> = {};
-  for (const [corner, label] of CARD_CORNERS) {
+  for (const corner of CARD_CORNERS) {
+    const label = corner.replace("_", "-");
     for (const [axis, direction, zero, full] of AXES) {
       fields[cornerFieldName(corner, axis)] = {
-        type: "number",
-        integer: true,
-        minimum: 0,
-        maximum: CARD_CORNER_SCALE,
-        instructions: `The ${direction} position of the ${label} corner of the business card paper itself, not of its printed content, on a scale where 0 is the ${zero} of the image and ${CARD_CORNER_SCALE} is the ${full} of the image. Null if that corner is not visible.`,
+        type: "estimate",
+        min: 0,
+        max: CARD_CORNER_SCALE,
+        step: CORNER_ESTIMATE_STEP,
+        instructions: `The ${direction} position of the ${label} corner of the business card paper itself, not of its printed content, on a scale where 0 is the ${zero} of the image and ${CARD_CORNER_SCALE} is the ${full} of the image.`,
       };
     }
   }
@@ -112,36 +122,98 @@ function textAnswer(answer: ClairicAnswer | undefined): string {
   return typeof answer?.value === "string" ? answer.value : "";
 }
 
-function cornerValue(answer: ClairicAnswer | undefined): number | null {
-  if (!answer || answer.valid === false) return null;
-  if (typeof answer.value !== "number") return null;
-  if ((answer.confidence ?? 0) < MIN_CORNER_CONFIDENCE) return null;
-  return answer.value;
+export type AxisEstimate = { median: number; p10: number; p90: number };
+
+export type CornerEstimate = {
+  corner: CardCornerName;
+  x: AxisEstimate | null;
+  y: AxisEstimate | null;
+};
+
+export type CardCornersReport = {
+  corners: CornerEstimate[];
+  maxSpread: number | null;
+  rejected: CardCornersRejection | null;
+};
+
+function axisEstimate(answer: ClairicAnswer | undefined): AxisEstimate | null {
+  if (!answer) return null;
+  const median = answer.median ?? answer.value;
+  const { p10, p90 } = answer;
+  if (typeof median !== "number" || p10 === undefined || p90 === undefined) return null;
+  return { median, p10, p90 };
 }
 
-function cornerPoints(answers: ClairicOutput["answers"]): Point[] | null {
+function spread(axis: AxisEstimate): number {
+  return axis.p90 - axis.p10;
+}
+
+function readCardCorners(answers: ClairicOutput["answers"]): {
+  quad: Quad | null;
+  report: CardCornersReport;
+} {
+  const corners = CARD_CORNERS.map((corner) => ({
+    corner,
+    x: axisEstimate(answers[cornerFieldName(corner, "x")]),
+    y: axisEstimate(answers[cornerFieldName(corner, "y")]),
+  }));
   const points: Point[] = [];
-  for (const [corner] of CARD_CORNERS) {
-    const x = cornerValue(answers[cornerFieldName(corner, "x")]);
-    const y = cornerValue(answers[cornerFieldName(corner, "y")]);
-    if (x === null || y === null) return null;
-    points.push({ x, y });
+  const spreads: number[] = [];
+  for (const { x, y } of corners) {
+    if (x) spreads.push(spread(x));
+    if (y) spreads.push(spread(y));
+    if (x && y) points.push({ x: x.median, y: y.median });
   }
-  return points;
-}
-
-export function cornerConfidences(answers: ClairicOutput["answers"]): number[] {
-  return CARD_CORNERS.flatMap(([corner]) =>
-    AXES.map(([axis]) => answers[cornerFieldName(corner, axis)]?.confidence ?? 0),
-  );
-}
-
-export function parseCardOcrAnswers({ answers }: ClairicOutput): CardReading | null {
-  return parseCardOcrResponse({
-    name: textAnswer(answers.name),
-    affiliation: textAnswer(answers.affiliation),
-    corners: cornerPoints(answers),
+  const maxSpread = spreads.length > 0 ? Math.max(...spreads) : null;
+  const result = (quad: Quad | null, rejected: CardCornersRejection | null) => ({
+    quad,
+    report: { corners, maxSpread, rejected },
   });
+  if (points.length < CARD_CORNERS.length) return result(null, "missing");
+  if (maxSpread === null || maxSpread > MAX_CORNER_SPREAD) return result(null, "spread");
+  const check = checkCardCorners(points, CARD_CORNER_SCALE);
+  return "quad" in check ? result(check.quad, null) : result(null, check.rejected);
+}
+
+export type CardOcrLog = {
+  model: typeof CARD_OCR_MODEL;
+  truncated: boolean;
+  passes: number | undefined;
+  inputTokens: number;
+  cornersUsed: boolean;
+  cornersRejected: CardCornersRejection | null;
+  maxCornerSpread: number | null;
+  corners: CornerEstimate[];
+  failures: string[];
+};
+
+export function readCardOcrOutput(output: ClairicOutput): {
+  reading: CardReading | null;
+  log: CardOcrLog;
+} {
+  const { answers, truncated, usage } = output;
+  const { quad, report } = readCardCorners(answers);
+  const reading = {
+    name: normalize(textAnswer(answers.name), NAME_MAX_LENGTH),
+    affiliation: normalize(textAnswer(answers.affiliation), AFFILIATION_MAX_LENGTH),
+    corners: quad,
+  };
+  return {
+    reading: reading.name || reading.affiliation || reading.corners ? reading : null,
+    log: {
+      model: CARD_OCR_MODEL,
+      truncated,
+      passes: usage.passes,
+      inputTokens: usage.input_tokens,
+      cornersUsed: quad !== null,
+      cornersRejected: report.rejected,
+      maxCornerSpread: report.maxSpread,
+      corners: report.corners,
+      failures: Object.entries(answers).flatMap(([name, { failure_reason }]) =>
+        failure_reason ? [`${name}: ${failure_reason}`] : [],
+      ),
+    },
+  };
 }
 
 function normalize(value: string, maxLength: number): string {
