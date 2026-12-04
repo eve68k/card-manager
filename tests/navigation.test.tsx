@@ -11,12 +11,17 @@ const navigation = vi.hoisted(() => ({
   },
 }));
 
+const shared = vi.hoisted(() => ({
+  current: { r2Notices: [] as { severity: "caution" | "danger"; text: string }[] },
+}));
+
 vi.mock("@void/react", () => ({
   Link: ({ href, children }: { href: string; children: ReactNode }) => (
     <a href={href}>{children}</a>
   ),
   useNavigation: () => navigation.current,
   useRouter: () => ({ url: new URL("http://localhost/events") }),
+  useShared: () => shared.current,
 }));
 
 vi.mock("../pages/style.css", () => ({}));
@@ -30,6 +35,7 @@ function loadingTo(path: string) {
 afterEach(() => {
   document.body.innerHTML = "";
   navigation.current = { state: "idle", location: null, method: null };
+  shared.current = { r2Notices: [] };
 });
 
 describe("isLeavingPage", () => {
@@ -59,5 +65,17 @@ describe("Layout", () => {
     const { container } = await render(<Layout>イベント一覧</Layout>);
     expect(container.querySelector('[role="status"]')).toBeNull();
     expect(container.querySelector("main")?.getAttribute("aria-busy")).toBeNull();
+  });
+
+  it("画像の保存容量の知らせがあれば、ヘッダーに印を出し、本文には出さない", async () => {
+    shared.current = { r2Notices: [{ severity: "caution", text: "残りわずか" }] };
+    const { container } = await render(<Layout>イベント一覧</Layout>);
+    expect(container.querySelector("header details")?.textContent).toContain("残りわずか");
+    expect(container.querySelector("main")?.textContent).toBe("イベント一覧");
+  });
+
+  it("知らせが無ければ、ヘッダーに印を出さない", async () => {
+    const { container } = await render(<Layout>イベント一覧</Layout>);
+    expect(container.querySelector("header details")).toBeNull();
   });
 });

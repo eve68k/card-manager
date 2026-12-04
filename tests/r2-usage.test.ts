@@ -104,27 +104,45 @@ describe("r2UsageNotices", () => {
     expect(r2UsageNotices(fresh, now)).toEqual([]);
   });
 
-  it("記録が無い・壊れているときは、Cronが動いていない可能性を知らせる", () => {
-    expect(r2UsageNotices(null, now)).toEqual([expect.stringContaining("記録がありません")]);
-    expect(r2UsageNotices({ usage: empty }, now)).toEqual([expect.stringContaining("Cron")]);
+  it("記録が無い・壊れているときは、容量を確認できていないと注意する", () => {
+    const unknown = [{ severity: "caution", text: "画像の保存容量を確認できていません" }];
+    expect(r2UsageNotices(null, now)).toEqual(unknown);
+    expect(r2UsageNotices({ usage: empty }, now)).toEqual(unknown);
   });
 
-  it("記録が24時間より古ければ、最終確認の日時とともにCronの失敗を疑うよう知らせる", () => {
+  it("記録が24時間より古ければ、確認できていないと注意する", () => {
     const old = { ...fresh, checkedAt: "2026-12-02T06:59:00.000Z" };
-    expect(r2UsageNotices(old, now)).toEqual([expect.stringContaining("2026-12-02 06:59 UTC")]);
+    expect(r2UsageNotices(old, now)).toEqual([
+      { severity: "caution", text: "画像の保存容量を24時間以上確認できていません" },
+    ]);
     const justInTime = { ...fresh, checkedAt: "2026-12-02T07:00:00.000Z" };
     expect(r2UsageNotices(justInTime, now)).toEqual([]);
   });
 
-  it("警告の割合に達したら、使用率と保存を止める割合を知らせる", () => {
+  it("警告の割合に達したら、使用率を添えて残りわずかだと注意する", () => {
     const usage = { ...empty, classAOperations: 853_000 };
     expect(r2UsageNotices(snapshot({ usage }), now)).toEqual([
-      "R2 の使用量が無料枠の 85% に達しました。95% に達すると名刺の画像の保存を止めます。",
+      { severity: "caution", text: "画像の保存容量が残りわずかです (85%)" },
     ]);
   });
 
-  it("停止の割合に達したら、保存を止めていることを知らせる", () => {
-    expect(r2UsageNotices(snapshot(), now)).toEqual([R2_UPLOADS_BLOCKED_MESSAGE]);
+  it("停止の割合に達したら、保存できないことを危険として知らせる", () => {
+    expect(r2UsageNotices(snapshot(), now)).toEqual([
+      { severity: "danger", text: R2_UPLOADS_BLOCKED_MESSAGE },
+    ]);
+  });
+
+  it("知らせる文言にR2やCronといった内部の用語を含めない", () => {
+    const cases = [
+      null,
+      snapshot({ usage: { ...empty, classAOperations: 853_000 } }),
+      snapshot({ checkedAt: "2026-12-01T00:00:00.000Z" }),
+    ];
+    for (const stored of cases) {
+      for (const notice of r2UsageNotices(stored, now)) {
+        expect(notice.text).not.toMatch(/R2|Cron|無料枠/);
+      }
+    }
   });
 
   it("古い記録で使用量も多ければ、両方を知らせる", () => {

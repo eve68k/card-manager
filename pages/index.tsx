@@ -2,11 +2,10 @@ import { Link, useRouter } from "@void/react";
 import { useState } from "react";
 import { ContactList } from "../src/components/ContactList";
 import { PendingButton } from "../src/components/PendingButton";
-import { R2UsageBanner } from "../src/components/R2UsageBanner";
 import { usePendingTask } from "../src/pending";
 import type { Props } from "./index.server";
 
-export default function ContactsPage({ contacts, tags, search, event, r2Notices }: Props) {
+export default function ContactsPage({ contacts, tags, search, event }: Props) {
   const router = useRouter();
   const [keyword, setKeyword] = useState(search.q ?? "");
   const filtered = Boolean(search.q || search.tag || search.event);
@@ -24,7 +23,6 @@ export default function ContactsPage({ contacts, tags, search, event, r2Notices 
 
   return (
     <>
-      <R2UsageBanner notices={r2Notices} />
       <form
         className="search"
         role="search"

@@ -4,7 +4,7 @@ import type { PageParams } from "void/routes";
 import { cardImageInputSchema } from "../../../src/card-image";
 import { deleteCardImage, deleteContact, getContact, saveCardImage } from "../../../src/repository";
 import { R2_UPLOADS_BLOCKED_MESSAGE } from "../../../src/r2-usage";
-import { loadR2UsageNotices, r2UploadsBlocked } from "../../../src/r2-usage-store";
+import { r2UploadsBlocked } from "../../../src/r2-usage-store";
 import { idParamSchema } from "../../../src/schemas";
 
 export type Props = InferProps<typeof loader>;
@@ -18,7 +18,7 @@ function contactId(params: PageParams<"/contacts/[id]">): number {
 export const loader = defineHandler(async (c) => {
   const contact = await getContact(contactId(c.req.param() as PageParams<"/contacts/[id]">));
   if (!contact) throw new HTTPException(404);
-  return { contact, r2Notices: await loadR2UsageNotices() };
+  return { contact };
 });
 
 export const actions = {
