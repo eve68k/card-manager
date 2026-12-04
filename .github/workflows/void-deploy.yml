@@ -2,6 +2,13 @@ name: Deploy to Cloudflare
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - ".claude/**"
+      - ".github/pull_request_template.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/workflows/pull-request-title.yml"
+      - ".github/workflows/refresh-service-token.yml"
 
 concurrency:
   group: void-cloudflare-deploy-${{ github.repository }}-${{ github.ref }}
