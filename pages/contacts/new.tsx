@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { readCardWithServer } from "../../src/card-ocr-client";
-import { cropCardPhoto, loadCardPhoto } from "../../src/card-photo";
+import { cropCardPhoto, fitCardCorners, loadCardPhoto } from "../../src/card-photo";
 import { AttachedCardImage, useAttachedCardPhoto } from "../../src/components/AttachedCardImage";
 import { CardOcrPanel } from "../../src/components/CardOcrPanel";
 import {
@@ -21,6 +21,7 @@ function NewContactForm({ events }: Props) {
   const { form } = draft;
   const { attached, prepare, recrop, detach } = useAttachedCardPhoto({
     load: loadCardPhoto,
+    fit: fitCardCorners,
     crop: cropCardPhoto,
     setImage: (image) => form.setData("cardImage", image),
   });

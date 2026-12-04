@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { act, click, render } from "./dom";
-import type { Quad } from "../src/card-crop";
+import { scaleQuad, type Quad } from "../src/card-crop";
 import type { PreparedCard } from "../src/card-ocr-client";
 import {
   ATTACHED_CARD_IMAGE_HINTS,
@@ -32,6 +32,7 @@ function Harness({
   const [image, setImage] = useState("");
   const { attached, prepare, recrop, detach } = useAttachedCardPhoto({
     load: async () => photo,
+    fit: (loaded, corners) => scaleQuad(corners, loaded.size),
     crop: (_photo, quad) => `cropped:${quad.map((p) => `${p.x},${p.y}`).join(" ")}`,
     setImage,
   });

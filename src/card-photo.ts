@@ -1,5 +1,6 @@
 import { CARD_IMAGE_MAX_EDGE } from "./card-ocr";
-import { croppedSize, warpQuad, type Pixels, type Quad, type Size } from "./card-crop";
+import { croppedSize, scaleQuad, warpQuad, type Pixels, type Quad, type Size } from "./card-crop";
+import { refineCardQuad } from "./card-edge";
 
 export type CardPhoto = {
   url: string;
@@ -39,4 +40,8 @@ export function cropCardPhoto(photo: CardPhoto, quad: Quad): string {
   const { canvas, context } = canvasOf(size);
   context.putImageData(new ImageData(warped.data, size.width, size.height), 0, 0);
   return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+export function fitCardCorners(photo: CardPhoto, corners: Quad): Quad {
+  return refineCardQuad(photo.pixels, scaleQuad(corners, photo.size));
 }

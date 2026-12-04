@@ -1,8 +1,12 @@
 import { action, Link } from "@void/react";
 import { routeUrl } from "void/routes";
-import { scaleQuad } from "../../../src/card-crop";
 import { requestCardOcr } from "../../../src/card-ocr-client";
-import { cropCardPhoto, loadCardPhoto, type CardPhoto } from "../../../src/card-photo";
+import {
+  cropCardPhoto,
+  fitCardCorners,
+  loadCardPhoto,
+  type CardPhoto,
+} from "../../../src/card-photo";
 import { CardImageSection } from "../../../src/components/CardImageSection";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
 import { usesUnavatar } from "../../../src/avatar";
@@ -13,7 +17,7 @@ import type { Props } from "./index.server";
 
 async function locateCard(photo: CardPhoto) {
   const { corners } = await requestCardOcr(photo.url);
-  return corners ? scaleQuad(corners, photo.size) : null;
+  return corners ? fitCardCorners(photo, corners) : null;
 }
 
 export default function ContactPage({ contact }: Props) {
