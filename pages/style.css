@@ -97,6 +97,7 @@ small {
 }
 
 .app-title {
+  margin-right: auto;
   font-weight: 700;
   color: var(--text);
   text-decoration: none;
@@ -806,18 +807,51 @@ footer.detail-actions {
   justify-content: flex-end;
 }
 
-.usage-banner {
+.usage-indicator summary {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  list-style: none;
+  cursor: pointer;
+}
+
+.usage-indicator summary::-webkit-details-marker {
+  display: none;
+}
+
+.usage-indicator-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--warning-text);
+  background: var(--warning-border);
+}
+
+.usage-indicator[data-severity="danger"] .usage-indicator-mark {
+  color: #fff;
+  background: var(--danger);
+}
+
+.usage-indicator-panel {
+  position: absolute;
+  top: 100%;
+  right: 16px;
+  left: 16px;
   display: grid;
   gap: 4px;
-  margin: 0 0 12px;
+  margin: 0;
   padding: 10px 12px;
+  list-style: none;
   font-size: 0.9rem;
   color: var(--warning-text);
   background: var(--warning-soft);
   border: 1px solid var(--warning-border);
   border-radius: var(--radius);
-}
-
-.usage-banner p {
-  margin: 0;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
 }

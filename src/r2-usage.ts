@@ -79,8 +79,7 @@ export function usageLevel(usage: R2Usage, thresholds: R2UsageThresholds): R2Usa
 
 export const R2_USAGE_STALE_MS = 24 * 60 * 60 * 1000;
 
-export const R2_UPLOADS_BLOCKED_MESSAGE =
-  "R2 の無料枠の上限に近づいたため、名刺の画像の保存を止めています。";
+export const R2_UPLOADS_BLOCKED_MESSAGE = "容量の上限に近いため、画像を保存できません";
 
 function billingMonth(date: Date): string {
   return date.toISOString().slice(0, 7);
@@ -109,26 +108,26 @@ function percent(ratio: number): string {
   return `${Math.floor(ratio * 100)}%`;
 }
 
-export function r2UsageNotices(stored: unknown, now: Date): string[] {
+export type R2UsageNotice = { severity: "caution" | "danger"; text: string };
+
+export function r2UsageNotices(stored: unknown, now: Date): R2UsageNotice[] {
   const snapshot = parseSnapshot(stored);
-  if (!snapshot) {
-    return [
-      "R2 の使用量の記録がありません。使用量を確かめる Cron が動いていない可能性があります。",
-    ];
-  }
-  const notices: string[] = [];
+  if (!snapshot) return [{ severity: "caution", text: "画像の保存容量を確認できていません" }];
+  const notices: R2UsageNotice[] = [];
   if (now.getTime() - Date.parse(snapshot.checkedAt) > R2_USAGE_STALE_MS) {
-    notices.push(
-      `R2 の使用量の記録が24時間以上更新されていません (最終確認: ${snapshot.checkedAt.slice(0, 16).replace("T", " ")} UTC)。使用量を確かめる Cron が失敗している可能性があります。`,
-    );
+    notices.push({
+      severity: "caution",
+      text: "画像の保存容量を24時間以上確認できていません",
+    });
   }
   const level = currentLevel(snapshot, now);
-  if (level === "block") notices.push(R2_UPLOADS_BLOCKED_MESSAGE);
+  if (level === "block") notices.push({ severity: "danger", text: R2_UPLOADS_BLOCKED_MESSAGE });
   if (level === "warn") {
     const highest = Math.max(...Object.values(usageRatios(currentUsage(snapshot, now))));
-    notices.push(
-      `R2 の使用量が無料枠の ${percent(highest)} に達しました。${percent(snapshot.thresholds.blockRatio)} に達すると名刺の画像の保存を止めます。`,
-    );
+    notices.push({
+      severity: "caution",
+      text: `画像の保存容量が残りわずかです (${percent(highest)})`,
+    });
   }
   return notices;
 }
