@@ -2,6 +2,13 @@ name: Preview
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
+    paths-ignore:
+      - "**/*.md"
+      - ".claude/**"
+      - ".github/pull_request_template.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/workflows/pull-request-title.yml"
+      - ".github/workflows/refresh-service-token.yml"
   workflow_dispatch:
     inputs:
       pr_number:
