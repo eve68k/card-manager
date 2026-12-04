@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  MIN_CORNER_CONFIDENCE,
   cardOcrRequest,
   cardOcrRequestSchema,
   mergeCardOcr,
-  parseCardOcrCompletion,
   parseCardCorners,
+  parseCardOcrAnswers,
   parseCardOcrResponse,
 } from "../src/card-ocr";
+import { clairicImageFromDataUrl, type ClairicAnswer, type ClairicOutput } from "../src/clairic";
 
 const corners = [
   { x: 100, y: 200 },
@@ -64,17 +66,7 @@ describe("parseCardCorners", () => {
 });
 
 describe("parseCardOcrResponse", () => {
-  it("モデルの応答に前後の文やコードブロックがあっても、JSON から名前と所属を取り出す", () => {
-    const response =
-      '```json\n{"name": "山田  太郎", "affiliation": "株式会社サンプル 開発部"}\n```';
-    expect(parseCardOcrResponse(response)).toEqual({
-      name: "山田 太郎",
-      affiliation: "株式会社サンプル 開発部",
-      corners: null,
-    });
-  });
-
-  it("オブジェクトで返ってきた応答もそのまま受け付ける", () => {
+  it("サーバーが返した名前と所属を受け付ける", () => {
     expect(parseCardOcrResponse({ name: "Hanako", affiliation: "" })).toEqual({
       name: "Hanako",
       affiliation: "",
@@ -104,10 +96,9 @@ describe("parseCardOcrResponse", () => {
     ).toEqual({ name: "Hanako", affiliation: "", corners: null });
   });
 
-  it("JSON がない応答や、名前も所属も四隅も無い応答は読み取れなかったものとする", () => {
+  it("オブジェクトでない応答や、名前も所属も四隅も無い応答は読み取れなかったものとする", () => {
     expect(parseCardOcrResponse("読み取れませんでした")).toBeNull();
-    expect(parseCardOcrResponse('{"name": "", "affiliation": " "}')).toBeNull();
-    expect(parseCardOcrResponse("{壊れた JSON}")).toBeNull();
+    expect(parseCardOcrResponse({ name: "", affiliation: " " })).toBeNull();
     expect(parseCardOcrResponse(undefined)).toBeNull();
   });
 
@@ -156,40 +147,170 @@ describe("cardOcrRequestSchema", () => {
   });
 });
 
-describe("cardOcrRequest", () => {
-  it("画像をプロンプトと一緒に送り、思考を止めて JSON だけを返させる", () => {
-    const request = cardOcrRequest("data:image/jpeg;base64,/9j/AA==");
-    expect(request.messages[0]?.content[1]).toEqual({
-      type: "image_url",
-      image_url: { url: "data:image/jpeg;base64,/9j/AA==" },
-    });
-    expect(request.response_format.type).toBe("json_schema");
-    expect(request.chat_template_kwargs.enable_thinking).toBe(false);
-  });
+const image = "data:image/jpeg;base64,/9j/AA==";
 
-  it("名前と所属と同じ呼び出しで、名刺の四隅も返させる", () => {
-    const { schema } = cardOcrRequest("data:image/jpeg;base64,/9j/AA==").response_format
-      .json_schema;
-    expect(schema.required).toContain("corners");
+describe("clairicImageFromDataUrl", () => {
+  it("data URL を形式と base64 に分け、向きを自動で変えさせない", () => {
+    expect(clairicImageFromDataUrl(image)).toEqual({
+      content_type: "image/jpeg",
+      base64: "/9j/AA==",
+      rotation: 0,
+    });
   });
 });
 
-describe("parseCardOcrCompletion", () => {
-  it("Chat Completions 形式の応答の本文から名前と所属を取り出す", () => {
-    const output = {
-      choices: [
-        { message: { content: '{"name": "山田 太郎", "affiliation": "株式会社サンプル"}' } },
-      ],
-    };
-    expect(parseCardOcrCompletion(output)).toEqual({
+describe("cardOcrRequest", () => {
+  const request = cardOcrRequest(image);
+
+  it("Clairic に画像を1枚だけ渡し、1回の呼び出しで名前・所属・四隅を尋ねる", () => {
+    expect(request.model).toBe("@cf/cloudflare/clairic");
+    expect(request.images).toEqual([clairicImageFromDataUrl(image)]);
+    expect(Object.keys(request.fields)).toEqual([
+      "name",
+      "affiliation",
+      "corner_top_left_x",
+      "corner_top_left_y",
+      "corner_top_right_x",
+      "corner_top_right_y",
+      "corner_bottom_right_x",
+      "corner_bottom_right_y",
+      "corner_bottom_left_x",
+      "corner_bottom_left_y",
+    ]);
+  });
+
+  it("名前と所属は入力欄の上限までの文字で尋ねる", () => {
+    expect(request.fields.name).toMatchObject({ type: "text", maxLength: 100 });
+    expect(request.fields.affiliation).toMatchObject({ type: "text", maxLength: 200 });
+  });
+
+  it("四隅は画像の左上を 0、右下を 1000 とした整数で尋ね、その座標系を指示に書く", () => {
+    for (const [name, field] of Object.entries(request.fields)) {
+      if (!name.startsWith("corner_")) continue;
+      expect(field).toMatchObject({ type: "number", integer: true, minimum: 0, maximum: 1000 });
+      expect(field.instructions).toContain("1000");
+    }
+  });
+});
+
+function answer(value: unknown, confidence = 0.9): ClairicAnswer {
+  return { type: typeof value === "string" ? "text" : "number", value, valid: true, confidence };
+}
+
+function output(answers: Record<string, ClairicAnswer>): ClairicOutput {
+  return {
+    model: "clairic-27b",
+    answers,
+    truncated: false,
+    usage: { input_tokens: 4000, output_tokens: 40, passes: 3 },
+  };
+}
+
+function cornerAnswers(confidence = 0.9): Record<string, ClairicAnswer> {
+  const [tl, tr, br, bl] = corners;
+  return Object.fromEntries(
+    (
+      [
+        ["top_left", tl],
+        ["top_right", tr],
+        ["bottom_right", br],
+        ["bottom_left", bl],
+      ] as const
+    ).flatMap(([name, point]) => [
+      [`corner_${name}_x`, answer(point!.x, confidence)],
+      [`corner_${name}_y`, answer(point!.y, confidence)],
+    ]),
+  );
+}
+
+describe("parseCardOcrAnswers", () => {
+  it("項目ごとの答えから名前・所属と、画像に対する割合の四隅を取り出す", () => {
+    const result = parseCardOcrAnswers(
+      output({
+        name: answer("山田  太郎"),
+        affiliation: answer("株式会社サンプル 開発部"),
+        ...cornerAnswers(),
+      }),
+    );
+    expect(result).toEqual({
       name: "山田 太郎",
-      affiliation: "株式会社サンプル",
+      affiliation: "株式会社サンプル 開発部",
+      corners: normalized,
+    });
+  });
+
+  it("確信度が低い角が1つでもあれば、四隅を使わず名前と所属だけを返す", () => {
+    const answers = {
+      name: answer("山田 太郎"),
+      affiliation: answer(""),
+      ...cornerAnswers(),
+      corner_bottom_left_y: answer(850, MIN_CORNER_CONFIDENCE / 2),
+    };
+    expect(parseCardOcrAnswers(output(answers))).toEqual({
+      name: "山田 太郎",
+      affiliation: "",
       corners: null,
     });
   });
 
-  it("本文がない応答は読み取れなかったものとする", () => {
-    expect(parseCardOcrCompletion({ choices: [{ message: { content: null } }] })).toBeNull();
-    expect(parseCardOcrCompletion({ choices: [] })).toBeNull();
+  it("確信度がちょうど閾値の角は使う", () => {
+    expect(parseCardOcrAnswers(output(cornerAnswers(MIN_CORNER_CONFIDENCE)))?.corners).toEqual(
+      normalized,
+    );
+  });
+
+  it("角の答えが null・数でない・無効・欠けているときは四隅を使わない", () => {
+    const name = answer("Hanako");
+    for (const broken of [
+      answer(null),
+      answer("850"),
+      { ...answer(850), valid: false },
+      { type: "number", value: 850 },
+    ]) {
+      const answers = { name, ...cornerAnswers(), corner_bottom_left_y: broken };
+      expect(parseCardOcrAnswers(output(answers))?.corners).toBeNull();
+    }
+    const { corner_top_left_x: _, ...missing } = cornerAnswers();
+    expect(parseCardOcrAnswers(output({ name, ...missing }))?.corners).toBeNull();
+  });
+
+  it("確信度が高くても、凸でない四角形や小さすぎる枠は使わない", () => {
+    const small = {
+      ...cornerAnswers(),
+      corner_top_left_x: answer(500),
+      corner_top_left_y: answer(500),
+      corner_top_right_x: answer(550),
+      corner_top_right_y: answer(500),
+      corner_bottom_right_x: answer(550),
+      corner_bottom_right_y: answer(530),
+      corner_bottom_left_x: answer(500),
+      corner_bottom_left_y: answer(530),
+    };
+    const line = {
+      ...small,
+      corner_top_right_x: answer(900),
+      corner_bottom_right_x: answer(900),
+      corner_bottom_right_y: answer(500),
+      corner_bottom_left_y: answer(501),
+    };
+    for (const answers of [small, line]) {
+      expect(parseCardOcrAnswers(output({ name: answer("Hanako"), ...answers }))).toEqual({
+        name: "Hanako",
+        affiliation: "",
+        corners: null,
+      });
+    }
+  });
+
+  it("名前と所属が null でも、四隅が確かなら切り抜きに使う", () => {
+    const result = parseCardOcrAnswers(
+      output({ name: answer(null), affiliation: answer(null), ...cornerAnswers() }),
+    );
+    expect(result).toEqual({ name: "", affiliation: "", corners: normalized });
+  });
+
+  it("名前も所属も四隅も得られなければ読み取れなかったものとする", () => {
+    expect(parseCardOcrAnswers(output({ name: answer(null), ...cornerAnswers(0.01) }))).toBeNull();
+    expect(parseCardOcrAnswers(output({}))).toBeNull();
   });
 });

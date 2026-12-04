@@ -1,7 +1,15 @@
 import { z } from "zod";
-import { isConvexQuad, orderCorners, quadArea, type Quad } from "./card-crop";
+import { isConvexQuad, orderCorners, quadArea, type Point, type Quad } from "./card-crop";
+import {
+  CLAIRIC_MODEL,
+  clairicImageFromDataUrl,
+  type ClairicAnswer,
+  type ClairicField,
+  type ClairicOutput,
+  type ClairicRequest,
+} from "./clairic";
 
-export const CARD_OCR_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+export const CARD_OCR_MODEL = CLAIRIC_MODEL;
 
 export const CARD_IMAGE_MAX_EDGE = 1280;
 
@@ -41,59 +49,99 @@ export function parseCardCorners(value: unknown, scale = CARD_CORNER_SCALE): Qua
   return quad;
 }
 
-export const CARD_OCR_PROMPT = [
-  "この画像は名刺です。名刺に書かれている人の氏名と所属・肩書きを読み取ってください。",
-  '出力は JSON だけにしてください: {"name": "氏名", "affiliation": "会社名・部署・肩書き", "corners": [{"x": 0, "y": 0}, ...]}',
-  "氏名は名刺に書かれている表記のまま、姓と名の間に半角スペースを1つ入れてください。",
-  "所属・肩書きは会社名、部署、役職をこの順に半角スペースで区切ってください。",
-  "読み取れない項目は空文字にしてください。画像が名刺でなければ両方とも空文字にしてください。",
-  `名刺の紙の四隅の位置を corners に入れてください。画像の左上を (0, 0)、右下を (${CARD_CORNER_SCALE}, ${CARD_CORNER_SCALE}) とした整数の座標で、名刺の左上・右上・右下・左下の順に4つ並べます。`,
-  "名刺が斜めに写っていても、紙の角そのものの位置を答えてください。名刺の四隅が分からなければ corners は空の配列にしてください。",
-].join("\n");
+const CARD_CORNERS = [
+  ["top_left", "top-left"],
+  ["top_right", "top-right"],
+  ["bottom_right", "bottom-right"],
+  ["bottom_left", "bottom-left"],
+] as const;
 
-export function cardOcrRequest(image: string) {
+const AXES = [
+  ["x", "horizontal", "left edge", "right edge"],
+  ["y", "vertical", "top edge", "bottom edge"],
+] as const;
+
+export const MIN_CORNER_CONFIDENCE = 0.1;
+
+const NAME_MAX_LENGTH = 100;
+const AFFILIATION_MAX_LENGTH = 200;
+
+function cornerFieldName(corner: string, axis: string): string {
+  return `corner_${corner}_${axis}`;
+}
+
+function cornerFields(): Record<string, ClairicField> {
+  const fields: Record<string, ClairicField> = {};
+  for (const [corner, label] of CARD_CORNERS) {
+    for (const [axis, direction, zero, full] of AXES) {
+      fields[cornerFieldName(corner, axis)] = {
+        type: "number",
+        integer: true,
+        minimum: 0,
+        maximum: CARD_CORNER_SCALE,
+        instructions: `The ${direction} position of the ${label} corner of the business card paper itself, not of its printed content, on a scale where 0 is the ${zero} of the image and ${CARD_CORNER_SCALE} is the ${full} of the image. Null if that corner is not visible.`,
+      };
+    }
+  }
+  return fields;
+}
+
+export function cardOcrRequest(image: string): ClairicRequest {
   return {
-    messages: [
-      {
-        role: "user" as const,
-        content: [
-          { type: "text" as const, text: CARD_OCR_PROMPT },
-          { type: "image_url" as const, image_url: { url: image } },
-        ],
+    model: CLAIRIC_MODEL,
+    images: [clairicImageFromDataUrl(image)],
+    fields: {
+      name: {
+        type: "text",
+        maxLength: NAME_MAX_LENGTH,
+        instructions:
+          "The full name of the person on this business card, exactly as printed, with a single space between family name and given name. Null if the image is not a business card.",
       },
-    ],
-    response_format: {
-      type: "json_schema" as const,
-      json_schema: {
-        name: "business_card",
-        schema: {
-          type: "object",
-          properties: {
-            name: { type: "string" },
-            affiliation: { type: "string" },
-            corners: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: { x: { type: "number" }, y: { type: "number" } },
-                required: ["x", "y"],
-              },
-            },
-          },
-          required: ["name", "affiliation", "corners"],
-        },
+      affiliation: {
+        type: "text",
+        maxLength: AFFILIATION_MAX_LENGTH,
+        instructions:
+          "The company name, department and job title on this business card, in this order, separated by single spaces. Null if the image is not a business card.",
       },
+      ...cornerFields(),
     },
-    chat_template_kwargs: { enable_thinking: false },
-    max_tokens: 512,
-    temperature: 0,
   };
 }
 
-type ChatCompletion = { choices?: { message?: { content?: string | null } }[] };
+function textAnswer(answer: ClairicAnswer | undefined): string {
+  return typeof answer?.value === "string" ? answer.value : "";
+}
 
-export function parseCardOcrCompletion(output: ChatCompletion): CardReading | null {
-  return parseCardOcrResponse(output.choices?.[0]?.message?.content);
+function cornerValue(answer: ClairicAnswer | undefined): number | null {
+  if (!answer || answer.valid === false) return null;
+  if (typeof answer.value !== "number") return null;
+  if ((answer.confidence ?? 0) < MIN_CORNER_CONFIDENCE) return null;
+  return answer.value;
+}
+
+function cornerPoints(answers: ClairicOutput["answers"]): Point[] | null {
+  const points: Point[] = [];
+  for (const [corner] of CARD_CORNERS) {
+    const x = cornerValue(answers[cornerFieldName(corner, "x")]);
+    const y = cornerValue(answers[cornerFieldName(corner, "y")]);
+    if (x === null || y === null) return null;
+    points.push({ x, y });
+  }
+  return points;
+}
+
+export function cornerConfidences(answers: ClairicOutput["answers"]): number[] {
+  return CARD_CORNERS.flatMap(([corner]) =>
+    AXES.map(([axis]) => answers[cornerFieldName(corner, axis)]?.confidence ?? 0),
+  );
+}
+
+export function parseCardOcrAnswers({ answers }: ClairicOutput): CardReading | null {
+  return parseCardOcrResponse({
+    name: textAnswer(answers.name),
+    affiliation: textAnswer(answers.affiliation),
+    corners: cornerPoints(answers),
+  });
 }
 
 function normalize(value: string, maxLength: number): string {
@@ -104,25 +152,14 @@ export function parseCardOcrResponse(
   response: unknown,
   scale = CARD_CORNER_SCALE,
 ): CardReading | null {
-  if (typeof response === "object" && response !== null) {
-    const parsed = cardReadingSchema.safeParse(response);
-    if (!parsed.success) return null;
-    const reading = {
-      name: normalize(parsed.data.name, 100),
-      affiliation: normalize(parsed.data.affiliation, 200),
-      corners: parseCardCorners(parsed.data.corners, scale),
-    };
-    return reading.name || reading.affiliation || reading.corners ? reading : null;
-  }
-  if (typeof response !== "string") return null;
-  const start = response.indexOf("{");
-  const end = response.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    return parseCardOcrResponse(JSON.parse(response.slice(start, end + 1)), scale);
-  } catch {
-    return null;
-  }
+  const parsed = cardReadingSchema.safeParse(response);
+  if (!parsed.success) return null;
+  const reading = {
+    name: normalize(parsed.data.name, NAME_MAX_LENGTH),
+    affiliation: normalize(parsed.data.affiliation, AFFILIATION_MAX_LENGTH),
+    corners: parseCardCorners(parsed.data.corners, scale),
+  };
+  return reading.name || reading.affiliation || reading.corners ? reading : null;
 }
 
 export type CardOcrMerge = {

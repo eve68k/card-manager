@@ -5,24 +5,45 @@ import {
   CARD_OCR_MODEL,
   cardOcrRequest,
   cardOcrRequestSchema,
-  parseCardOcrCompletion,
+  cornerConfidences,
+  parseCardOcrAnswers,
 } from "../../src/card-ocr";
+import { clairicOutputSchema } from "../../src/clairic";
 
 export const POST = defineHandler.withValidator({
   body: cardOcrRequestSchema,
 })(async (c, { body }) => {
   try {
-    const result = await ai.run<typeof CARD_OCR_MODEL>(CARD_OCR_MODEL, cardOcrRequest(body.image));
-    const fields = parseCardOcrCompletion(result);
-    if (!fields) {
-      const choice = result.choices?.[0];
-      console.error("card-ocr: unreadable model output", {
+    const result = await ai.run(CARD_OCR_MODEL, cardOcrRequest(body.image));
+    const output = clairicOutputSchema.safeParse(result);
+    if (!output.success) {
+      console.error("card-ocr: unexpected model output", {
         model: CARD_OCR_MODEL,
-        finishReason: choice?.finish_reason,
-        contentLength: choice?.message.content?.length ?? 0,
+        issues: output.error.issues.map(({ path, code }) => `${path.join(".")}: ${code}`),
       });
       return c.json({ error: "unreadable" as const }, 422);
     }
+    const { answers, truncated, usage } = output.data;
+    const confidences = cornerConfidences(answers);
+    const fields = parseCardOcrAnswers(output.data);
+    const summary = {
+      model: CARD_OCR_MODEL,
+      truncated,
+      passes: usage.passes,
+      inputTokens: usage.input_tokens,
+      minCornerConfidence: Math.min(...confidences),
+      corners: fields?.corners ? "used" : "rejected",
+    };
+    if (!fields) {
+      console.error("card-ocr: unreadable model output", {
+        ...summary,
+        failures: Object.entries(answers)
+          .filter(([, answer]) => answer.failure_reason)
+          .map(([name, answer]) => `${name}: ${answer.failure_reason}`),
+      });
+      return c.json({ error: "unreadable" as const }, 422);
+    }
+    console.log("card-ocr: read", summary);
     return c.json(fields);
   } catch (error) {
     if (error instanceof UsageLimit) {
