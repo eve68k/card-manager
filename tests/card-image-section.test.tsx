@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { act, click, render } from "./dom";
 import { CARD_IMAGE_MESSAGES, CardImageSection } from "../src/components/CardImageSection";
 import type { Quad } from "../src/card-crop";
+import type { CardLocation } from "../src/card-ocr";
 import { CARD_CROP_HINTS, type CropPhoto } from "../src/components/CardCropEditor";
 
 const photo: CropPhoto = {
@@ -12,19 +13,29 @@ const photo: CropPhoto = {
 
 const corners: Quad = [
   { x: 40, y: 30 },
-  { x: 360, y: 40 },
-  { x: 350, y: 260 },
-  { x: 50, y: 250 },
+  { x: 360, y: 60 },
+  { x: 350, y: 270 },
+  { x: 50, y: 240 },
 ];
 
+const location: CardLocation = {
+  corners: [
+    { x: 0.1, y: 0.1 },
+    { x: 0.9, y: 0.2 },
+    { x: 0.875, y: 0.9 },
+    { x: 0.125, y: 0.8 },
+  ],
+  estimates: null,
+};
+
 function pendingLocate() {
-  let resolve!: (quad: Quad | null) => void;
-  const locate = vi.fn(() => new Promise<Quad | null>((res) => (resolve = res)));
-  return { locate, resolve: (quad: Quad | null) => act(async () => resolve(quad)) };
+  let resolve!: (location: CardLocation) => void;
+  const locate = vi.fn(() => new Promise<CardLocation>((res) => (resolve = res)));
+  return { locate, resolve: (next: CardLocation) => act(async () => resolve(next)) };
 }
 
 function framePoints(container: HTMLElement) {
-  return container.querySelector("polygon")?.getAttribute("points");
+  return container.querySelector(".card-crop-frame")?.getAttribute("points");
 }
 
 const image = "data:image/jpeg;base64,/9j/AA==";
@@ -40,7 +51,7 @@ async function mount(props: Partial<Parameters<typeof CardImageSection>[0]> = {}
       src={null}
       alt="山田 花子 の名刺"
       load={async () => photo}
-      locate={async () => corners}
+      locate={async () => location}
       crop={() => image}
       save={async () => ({ ok: true, pageData: undefined })}
       remove={async () => ({ ok: true, pageData: undefined })}
@@ -87,9 +98,9 @@ describe("CardImageSection", () => {
     expect(container.textContent).toContain(CARD_CROP_HINTS.reading);
     expect(framePoints(container)).toBe("0,0 400,0 400,300 0,300");
 
-    await pending.resolve(corners);
+    await pending.resolve(location);
     expect(container.textContent).toContain(CARD_CROP_HINTS.located);
-    expect(framePoints(container)).toBe("40,30 360,40 350,260 50,250");
+    expect(framePoints(container)).toBe("40,30 360,60 350,270 50,240");
   });
 
   it("読み取りを待つ間に枠を手で直していたら、届いた四隅で上書きしない", async () => {
@@ -97,7 +108,7 @@ describe("CardImageSection", () => {
     const { container, button } = await mount({ locate: pending.locate });
     await choosePhoto(container);
     await click(button("写真全体"));
-    await pending.resolve(corners);
+    await pending.resolve(location);
     expect(framePoints(container)).toBe("0,0 400,0 400,300 0,300");
     expect(container.textContent).toContain("自動の枠に戻す");
   });

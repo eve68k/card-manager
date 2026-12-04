@@ -69,7 +69,7 @@ describe("新規登録で添付する名刺画像", () => {
 
   it("四隅が届いたら、写真の大きさに直した四隅で切り抜いて差し替える", async () => {
     const { container, prepared, image } = await mount();
-    await act(async () => prepared.located(normalized));
+    await act(async () => prepared.located({ corners: normalized, estimates: null }));
     expect(image()).toBe("cropped:40,30 360,30 360,270 40,270");
     expect(container.textContent).toContain(ATTACHED_CARD_IMAGE_HINTS.located);
   });
@@ -86,15 +86,15 @@ describe("新規登録で添付する名刺画像", () => {
     await click(button("切り抜きを直す"));
     await click(button("この範囲で切り抜く"));
     expect(image()).toBe("cropped:0,0 400,0 400,300 0,300");
-    await act(async () => prepared.located(normalized));
+    await act(async () => prepared.located({ corners: normalized, estimates: null }));
     expect(image()).toBe("cropped:0,0 400,0 400,300 0,300");
   });
 
   it("切り抜きを直す画面は、届いた四隅を枠にする", async () => {
     const { container, button, prepared } = await mount();
-    await act(async () => prepared.located(normalized));
+    await act(async () => prepared.located({ corners: normalized, estimates: null }));
     await click(button("切り抜きを直す"));
-    expect(container.querySelector("polygon")?.getAttribute("points")).toBe(
+    expect(container.querySelector(".card-crop-frame")?.getAttribute("points")).toBe(
       "40,30 360,30 360,270 40,270",
     );
   });
@@ -102,7 +102,7 @@ describe("新規登録で添付する名刺画像", () => {
   it("画像を外したあとに四隅が届いても、画像を付け直さない", async () => {
     const { button, prepared, image } = await mount();
     await click(button("画像を外す"));
-    await act(async () => prepared.located(normalized));
+    await act(async () => prepared.located({ corners: normalized, estimates: null }));
     expect(image()).toBe("");
   });
 

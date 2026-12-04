@@ -71,6 +71,7 @@ describe("parseCardOcrResponse", () => {
       name: "Hanako",
       affiliation: "",
       corners: null,
+      estimates: null,
     });
   });
 
@@ -79,6 +80,7 @@ describe("parseCardOcrResponse", () => {
       name: "",
       affiliation: "Example Inc.",
       corners: null,
+      estimates: null,
     });
   });
 
@@ -87,13 +89,14 @@ describe("parseCardOcrResponse", () => {
       name: "",
       affiliation: "",
       corners: normalized,
+      estimates: null,
     });
   });
 
   it("おかしな四隅は捨て、名前と所属だけを使う", () => {
     expect(
       parseCardOcrResponse({ name: "Hanako", affiliation: "", corners: [{ x: 1, y: 2 }] }),
-    ).toEqual({ name: "Hanako", affiliation: "", corners: null });
+    ).toEqual({ name: "Hanako", affiliation: "", corners: null, estimates: null });
   });
 
   it("オブジェクトでない応答や、名前も所属も四隅も無い応答は読み取れなかったものとする", () => {
@@ -236,7 +239,7 @@ describe("readCardOcrOutput", () => {
         ...cornerAnswers(),
       }),
     );
-    expect(reading).toEqual({
+    expect(reading).toMatchObject({
       name: "山田 太郎",
       affiliation: "株式会社サンプル 開発部",
       corners: normalized,
@@ -251,7 +254,7 @@ describe("readCardOcrOutput", () => {
         corner_bottom_left_y: estimate(850, MAX_CORNER_SPREAD + 2),
       }),
     );
-    expect(reading).toEqual({ name: "山田 太郎", affiliation: "", corners: null });
+    expect(reading).toMatchObject({ name: "山田 太郎", affiliation: "", corners: null });
     expect(log).toMatchObject({
       cornersUsed: false,
       cornersRejected: "spread",
@@ -337,6 +340,34 @@ describe("readCardOcrOutput", () => {
     expect(log.corners.map(({ corner }) => corner)).toEqual(cornerNames);
   });
 
+  it("画面に渡すため、使ったかどうかにかかわらず各角の推定と使わなかった理由を返す", () => {
+    const answers = { ...cornerAnswers(), corner_top_left_x: estimate(100, 200) };
+    const { reading } = readCardOcrOutput(output({ name: text("Hanako"), ...answers }));
+    expect(reading?.corners).toBeNull();
+    expect(reading?.estimates?.rejected).toBe("spread");
+    expect(reading?.estimates?.corners[0]).toEqual({
+      corner: "top_left",
+      x: { median: 100, p10: 0, p90: 200 },
+      y: { median: 200, p10: 190, p90: 210 },
+    });
+    expect(readCardOcrOutput(output(cornerAnswers())).reading?.estimates?.rejected).toBeNull();
+  });
+
+  it("どの角の推定もなければ、推定は null にする", () => {
+    expect(readCardOcrOutput(output({ name: text("Hanako") })).reading?.estimates).toBeNull();
+  });
+
+  it("サーバーの応答の推定を受け付け、形が違えば推定だけを捨てる", () => {
+    const estimates = readCardOcrOutput(output(cornerAnswers())).reading?.estimates;
+    expect(parseCardOcrResponse({ name: "Hanako", estimates }, 1)?.estimates).toEqual(estimates);
+    expect(parseCardOcrResponse({ name: "Hanako", estimates: { corners: "x" } }, 1)).toEqual({
+      name: "Hanako",
+      affiliation: "",
+      corners: null,
+      estimates: null,
+    });
+  });
+
   it("答えが無効だった項目は、理由をログに残す", () => {
     const { log } = readCardOcrOutput(
       output({
@@ -351,7 +382,7 @@ describe("readCardOcrOutput", () => {
     const { reading } = readCardOcrOutput(
       output({ name: text(null), affiliation: text(null), ...cornerAnswers() }),
     );
-    expect(reading).toEqual({ name: "", affiliation: "", corners: normalized });
+    expect(reading).toMatchObject({ name: "", affiliation: "", corners: normalized });
   });
 
   it("名前も所属も四隅も得られなければ読み取れなかったものとする", () => {

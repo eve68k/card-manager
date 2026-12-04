@@ -1,8 +1,9 @@
 import { isVoidActionError, type ActionResult } from "@void/react";
 import { useRef, useState } from "react";
 import type { Quad } from "../card-crop";
+import type { CardLocation } from "../card-ocr";
 import { usePendingTask } from "../pending";
-import { CardCropEditor, type CardFrame, type CropPhoto } from "./CardCropEditor";
+import { CardCropEditor, cardFrame, type CardFrame, type CropPhoto } from "./CardCropEditor";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { Spinner } from "./PendingButton";
 
@@ -40,7 +41,7 @@ export function CardImageSection<P extends CropPhoto>({
   src: string | null;
   alt: string;
   load: (file: File) => Promise<P>;
-  locate: (photo: P) => Promise<Quad | null>;
+  locate: (photo: P) => Promise<CardLocation>;
   crop: (photo: P, quad: Quad) => string;
   save: (image: string) => Promise<ActionResult>;
   remove: () => Promise<ActionResult>;
@@ -69,12 +70,11 @@ export function CardImageSection<P extends CropPhoto>({
       setFrame({ status: "reading" });
       show(loaded);
       locate(loaded).then(
-        (corners) => {
-          if (shown.current === loaded)
-            setFrame(corners ? { status: "located", corners } : { status: "notFound" });
+        (location) => {
+          if (shown.current === loaded) setFrame(cardFrame(location, loaded.size));
         },
         () => {
-          if (shown.current === loaded) setFrame({ status: "notFound" });
+          if (shown.current === loaded) setFrame(cardFrame(null, loaded.size));
         },
       );
     });

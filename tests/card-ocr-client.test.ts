@@ -25,6 +25,7 @@ describe("requestCardOcr", () => {
       name: "山田 太郎",
       affiliation: "株式会社サンプル",
       corners: null,
+      estimates: null,
     });
   });
 
@@ -87,7 +88,24 @@ describe("readCardWithServer", () => {
 
     expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toEqual({ image });
     expect(fields).toEqual({ name: "山田 太郎", affiliation: "" });
-    expect(located).toHaveBeenCalledWith(corners);
+    expect(located).toHaveBeenCalledWith(expect.objectContaining({ corners, estimates: null }));
+  });
+
+  it("四隅を使わなかったときも、AI が答えた四隅の推定を渡す", async () => {
+    const located = vi.fn();
+    const estimates = {
+      corners: [
+        {
+          corner: "top_left",
+          x: { median: 100, p10: 0, p90: 200 },
+          y: { median: 200, p10: 190, p90: 210 },
+        },
+      ],
+      rejected: "spread",
+    };
+    const send = respond(Response.json({ name: "山田 太郎", affiliation: "", estimates }));
+    await readCardWithServer(async () => ({ image, located }), send)(file);
+    expect(located).toHaveBeenCalledWith(expect.objectContaining({ corners: null, estimates }));
   });
 
   it("読み取りに失敗したら、四隅は無いものとして知らせる", async () => {

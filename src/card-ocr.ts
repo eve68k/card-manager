@@ -24,7 +24,42 @@ export const cardOcrRequestSchema = z.object({
 
 export type CardFields = { name: string; affiliation: string };
 
-export type CardReading = CardFields & { corners: Quad | null };
+export const CARD_CORNERS = ["top_left", "top_right", "bottom_right", "bottom_left"] as const;
+
+export type CardCornerName = (typeof CARD_CORNERS)[number];
+
+const CARD_CORNERS_REJECTIONS = [
+  "missing",
+  "spread",
+  "outside",
+  "not_convex",
+  "too_small",
+] as const;
+
+export type CardCornersRejection = (typeof CARD_CORNERS_REJECTIONS)[number];
+
+const axisEstimateSchema = z.object({ median: z.number(), p10: z.number(), p90: z.number() });
+
+export type AxisEstimate = z.infer<typeof axisEstimateSchema>;
+
+const cornerEstimateSchema = z.object({
+  corner: z.enum(CARD_CORNERS),
+  x: axisEstimateSchema.nullable(),
+  y: axisEstimateSchema.nullable(),
+});
+
+export type CornerEstimate = z.infer<typeof cornerEstimateSchema>;
+
+const cardCornerEstimatesSchema = z.object({
+  corners: z.array(cornerEstimateSchema),
+  rejected: z.enum(CARD_CORNERS_REJECTIONS).nullable(),
+});
+
+export type CardCornerEstimates = z.infer<typeof cardCornerEstimatesSchema>;
+
+export type CardLocation = { corners: Quad | null; estimates: CardCornerEstimates | null };
+
+export type CardReading = CardFields & CardLocation;
 
 export const CARD_CORNER_SCALE = 1000;
 
@@ -36,9 +71,8 @@ const cardReadingSchema = z.object({
   name: z.string().catch(""),
   affiliation: z.string().catch(""),
   corners: z.unknown().optional(),
+  estimates: cardCornerEstimatesSchema.nullable().optional().catch(null),
 });
-
-export type CardCornersRejection = "missing" | "spread" | "outside" | "not_convex" | "too_small";
 
 type CardCornersCheck = { quad: Quad } | { rejected: CardCornersRejection };
 
@@ -58,10 +92,6 @@ export function parseCardCorners(value: unknown, scale = CARD_CORNER_SCALE): Qua
   const check = checkCardCorners(parsed.data, scale);
   return "quad" in check ? check.quad : null;
 }
-
-const CARD_CORNERS = ["top_left", "top_right", "bottom_right", "bottom_left"] as const;
-
-type CardCornerName = (typeof CARD_CORNERS)[number];
 
 const AXES = [
   ["x", "horizontal", "left edge", "right edge"],
@@ -121,14 +151,6 @@ export function cardOcrRequest(image: string): ClairicRequest {
 function textAnswer(answer: ClairicAnswer | undefined): string {
   return typeof answer?.value === "string" ? answer.value : "";
 }
-
-export type AxisEstimate = { median: number; p10: number; p90: number };
-
-export type CornerEstimate = {
-  corner: CardCornerName;
-  x: AxisEstimate | null;
-  y: AxisEstimate | null;
-};
 
 export type CardCornersReport = {
   corners: CornerEstimate[];
@@ -197,6 +219,9 @@ export function readCardOcrOutput(output: ClairicOutput): {
     name: normalize(textAnswer(answers.name), NAME_MAX_LENGTH),
     affiliation: normalize(textAnswer(answers.affiliation), AFFILIATION_MAX_LENGTH),
     corners: quad,
+    estimates: report.corners.some(({ x, y }) => x || y)
+      ? { corners: report.corners, rejected: report.rejected }
+      : null,
   };
   return {
     reading: reading.name || reading.affiliation || reading.corners ? reading : null,
@@ -230,6 +255,7 @@ export function parseCardOcrResponse(
     name: normalize(parsed.data.name, NAME_MAX_LENGTH),
     affiliation: normalize(parsed.data.affiliation, AFFILIATION_MAX_LENGTH),
     corners: parseCardCorners(parsed.data.corners, scale),
+    estimates: parsed.data.estimates ?? null,
   };
   return reading.name || reading.affiliation || reading.corners ? reading : null;
 }

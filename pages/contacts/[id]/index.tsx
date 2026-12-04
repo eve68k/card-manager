@@ -1,6 +1,5 @@
 import { action, Link } from "@void/react";
 import { routeUrl } from "void/routes";
-import { scaleQuad } from "../../../src/card-crop";
 import { requestCardOcr } from "../../../src/card-ocr-client";
 import { cropCardPhoto, loadCardPhoto, type CardPhoto } from "../../../src/card-photo";
 import { CardImageSection } from "../../../src/components/CardImageSection";
@@ -11,9 +10,8 @@ import { formatDateRange } from "../../../src/event-dates";
 import { displayHandle, socialLabel, socialUrl } from "../../../src/social";
 import type { Props } from "./index.server";
 
-async function locateCard(photo: CardPhoto) {
-  const { corners } = await requestCardOcr(photo.url);
-  return corners ? scaleQuad(corners, photo.size) : null;
+function locateCard(photo: CardPhoto) {
+  return requestCardOcr(photo.url);
 }
 
 export default function ContactPage({ contact }: Props) {

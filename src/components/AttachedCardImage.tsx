@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import { scaleQuad, type Quad } from "../card-crop";
+import type { Quad } from "../card-crop";
 import type { PreparedCard } from "../card-ocr-client";
-import { CardCropEditor, type CardFrame, type CropPhoto } from "./CardCropEditor";
+import { CardCropEditor, cardFrame, type CardFrame, type CropPhoto } from "./CardCropEditor";
 
 export type AttachedPhoto<P extends CropPhoto> = { photo: P; frame: CardFrame; quad: Quad | null };
 
@@ -105,15 +105,13 @@ export function useAttachedCardPhoto<P extends CropPhoto>({
     latest.current.setImage(photo.url);
     return {
       image: photo.url,
-      located: (corners) => {
+      located: (location) => {
         const now = current.current;
         if (now?.photo !== photo) return;
-        const pixels = corners ? scaleQuad(corners, photo.size) : null;
-        setAttached({
-          ...now,
-          frame: pixels ? { status: "located", corners: pixels } : { status: "notFound" },
-        });
-        if (pixels && !now.quad) latest.current.setImage(latest.current.crop(photo, pixels));
+        const frame = cardFrame(location, photo.size);
+        setAttached({ ...now, frame });
+        if (frame.status === "located" && !now.quad)
+          latest.current.setImage(latest.current.crop(photo, frame.corners));
       },
     };
   };

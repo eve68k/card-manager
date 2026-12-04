@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { clampPoint, fullQuad, type Point, type Quad, type Size } from "../card-crop";
+import { clampPoint, fullQuad, scaleQuad, type Point, type Quad, type Size } from "../card-crop";
+import type { CardCornerEstimates, CardLocation } from "../card-ocr";
+import { CornerEstimateOverlay, cornerEstimateLegend } from "./CornerEstimateOverlay";
 import { PendingButton } from "./PendingButton";
 
 const CORNER_LABELS = ["左上", "右上", "右下", "左下"] as const;
@@ -14,8 +16,15 @@ export type CropPhoto = { url: string; size: Size };
 
 export type CardFrame =
   | { status: "reading" }
-  | { status: "located"; corners: Quad }
-  | { status: "notFound" };
+  | { status: "located"; corners: Quad; estimates: CardCornerEstimates | null }
+  | { status: "notFound"; estimates: CardCornerEstimates | null };
+
+export function cardFrame(location: CardLocation | null, size: Size): CardFrame {
+  const estimates = location?.estimates ?? null;
+  return location?.corners
+    ? { status: "located", corners: scaleQuad(location.corners, size), estimates }
+    : { status: "notFound", estimates };
+}
 
 export function locatedCorners(frame: CardFrame): Quad | null {
   return frame.status === "located" ? frame.corners : null;
@@ -93,6 +102,9 @@ export function CardCropEditor({
             points={quad.map((p) => `${p.x},${p.y}`).join(" ")}
             strokeWidth={handle / 4}
           />
+          {frame.status !== "reading" && frame.estimates && (
+            <CornerEstimateOverlay estimates={frame.estimates} size={size} />
+          )}
           {quad.map((point, index) => (
             <g key={CORNER_LABELS[index]}>
               <circle className="card-crop-handle" cx={point.x} cy={point.y} r={handle} />
@@ -113,6 +125,9 @@ export function CardCropEditor({
           ))}
         </svg>
       </div>
+      {frame.status !== "reading" && (
+        <p className="card-estimate-legend">{cornerEstimateLegend(frame.estimates)}</p>
+      )}
       <div className="card-crop-actions">
         <button
           type="button"

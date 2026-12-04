@@ -1,5 +1,4 @@
-import type { Quad } from "./card-crop";
-import { parseCardOcrResponse, type CardReading } from "./card-ocr";
+import { parseCardOcrResponse, type CardLocation, type CardReading } from "./card-ocr";
 import { CardOcrFailure, cardOcrFailureFromStatus } from "./card-ocr-failure";
 import type { ReadCard } from "./components/CardOcrPanel";
 
@@ -30,7 +29,7 @@ export async function requestCardOcr(
   return reading;
 }
 
-export type PreparedCard = { image: string; located: (corners: Quad | null) => void };
+export type PreparedCard = { image: string; located: (location: CardLocation | null) => void };
 
 export function readCardWithServer(
   prepare: (file: File) => Promise<PreparedCard>,
@@ -50,7 +49,7 @@ export function readCardWithServer(
       prepared.located(null);
       throw error;
     }
-    prepared.located(reading.corners);
+    prepared.located(reading);
     return { name: reading.name, affiliation: reading.affiliation };
   };
 }

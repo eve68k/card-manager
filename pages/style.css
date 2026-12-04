@@ -800,6 +800,41 @@ footer.detail-actions {
   touch-action: none;
 }
 
+.card-estimate {
+  --estimate-color: #22c55e;
+  pointer-events: none;
+}
+
+.card-estimate-rejected {
+  --estimate-color: #f59e0b;
+}
+
+.card-estimate-outline,
+.card-estimate-range {
+  fill: none;
+  stroke: var(--estimate-color);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.card-estimate-range {
+  fill: color-mix(in srgb, var(--estimate-color) 25%, transparent);
+}
+
+.card-estimate-rejected .card-estimate-outline {
+  stroke-dasharray: 6 4;
+}
+
+.card-estimate-median {
+  fill: var(--estimate-color);
+}
+
+.card-estimate-legend {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-sub);
+}
+
 .card-crop-actions {
   display: flex;
   flex-wrap: wrap;
