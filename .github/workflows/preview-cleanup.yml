@@ -1,0 +1,89 @@
+name: Preview cleanup
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Closed PR number whose leftover Preview, D1, KV and R2 should be deleted
+        type: number
+        required: true
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
+  WORKER_NAME: card-manager
+  PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+  PREVIEW_NAME: pr-${{ github.event.pull_request.number || inputs.pr_number }}
+  PREVIEW_DB: card-manager-pr-${{ github.event.pull_request.number || inputs.pr_number }}
+  PREVIEW_KV: card-manager-pr-${{ github.event.pull_request.number || inputs.pr_number }}
+  PREVIEW_BUCKET: card-manager-pr-${{ github.event.pull_request.number || inputs.pr_number }}
+
+jobs:
+  cleanup:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Refuse to delete the resources of a PR that is still open
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state="$(gh pr view "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --json state --jq .state)"
+          if [ "$state" = "OPEN" ]; then
+            echo "PR #$PR_NUMBER is still open; its preview would be recreated on the next push" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: pnpm install --frozen-lockfile
+      - name: Delete Workers Preview
+        id: delete-preview
+        run: |
+          if output="$(pnpm exec wrangler preview delete --worker-name "$WORKER_NAME" --name "$PREVIEW_NAME" --skip-confirmation 2>&1)"; then
+            echo "$output"
+            exit 0
+          fi
+          echo "$output"
+          if grep -q "code: 10025" <<< "$output"; then
+            echo "Preview $PREVIEW_NAME does not exist; nothing to delete"
+            exit 0
+          fi
+          exit 1
+      - name: Delete preview R2 bucket after deleting the card images the preview database points to
+        if: ${{ !cancelled() && steps.delete-preview.outcome != 'skipped' }}
+        run: |
+          if ! pnpm exec wrangler r2 bucket info "$PREVIEW_BUCKET" --json > /dev/null; then
+            exit 0
+          fi
+          if pnpm exec wrangler d1 list --json | jq -e --arg name "$PREVIEW_DB" 'any(.[]; .name == $name)' > /dev/null; then
+            pnpm exec wrangler d1 execute "$PREVIEW_DB" --remote --json \
+              --command "SELECT object_key FROM contact_card_images" \
+              | jq -r '.[].results[].object_key' \
+              | while read -r key; do
+                  pnpm exec wrangler r2 object delete "$PREVIEW_BUCKET/$key" --remote
+                done
+          fi
+          pnpm exec wrangler r2 bucket delete "$PREVIEW_BUCKET"
+      - name: Delete preview database
+        if: ${{ !cancelled() && steps.delete-preview.outcome != 'skipped' }}
+        run: |
+          if pnpm exec wrangler d1 list --json | jq -e --arg name "$PREVIEW_DB" 'any(.[]; .name == $name)' > /dev/null; then
+            pnpm exec wrangler d1 delete "$PREVIEW_DB" -y
+          fi
+      - name: Delete preview KV namespace
+        if: ${{ !cancelled() && steps.delete-preview.outcome != 'skipped' }}
+        run: |
+          id="$(pnpm exec wrangler kv namespace list | jq -r --arg name "$PREVIEW_KV" '.[] | select(.title == $name) | .id')"
+          if [ -n "$id" ]; then
+            pnpm exec wrangler kv namespace delete --namespace-id "$id" -y
+          fi
