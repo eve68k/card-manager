@@ -1,13 +1,22 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { parse } from "yaml";
 import config from "../void.config";
 
 const cloudflare = config.cloudflare ?? {};
 const previewWorkflow = parse(readFileSync(".github/workflows/preview.yml", "utf8")) as {
-  on: { workflow_dispatch?: { inputs: Record<string, { type: string; required: boolean }> } };
+  concurrency: { group: string };
   env: Record<string, string>;
-  jobs: { deploy: { steps: Step[] }; cleanup: { if: string; steps: Step[] } };
+  jobs: { deploy: { steps: Step[] } };
+};
+const cleanupWorkflow = parse(readFileSync(".github/workflows/preview-cleanup.yml", "utf8")) as {
+  on: { workflow_dispatch?: { inputs: Record<string, { type: string; required: boolean }> } };
+  concurrency: { group: string };
+  env: Record<string, string>;
+  jobs: { cleanup: { if: string; steps: Step[] } };
 };
 
 type Step = { name?: string; id?: string; if?: string; run?: string };
@@ -95,8 +104,9 @@ describe("Cloudflareへのデプロイ設定", () => {
 
   it("PRのプレビューはWorkers Previewsで作り、PR番号の名前で更新・削除する", () => {
     const deploy = previewWorkflow.jobs.deploy.steps.map((step) => step.run ?? "").join("\n");
-    const cleanup = previewWorkflow.jobs.cleanup.steps.map((step) => step.run ?? "").join("\n");
-    expect(previewWorkflow.env.PREVIEW_NAME).toBe(
+    const cleanup = cleanupWorkflow.jobs.cleanup.steps.map((step) => step.run ?? "").join("\n");
+    expect(previewWorkflow.env.PREVIEW_NAME).toBe("pr-${{ github.event.pull_request.number }}");
+    expect(cleanupWorkflow.env.PREVIEW_NAME).toBe(
       "pr-${{ github.event.pull_request.number || inputs.pr_number }}",
     );
     expect(deploy).toMatch(/wrangler preview\s+\\/);
@@ -108,11 +118,43 @@ describe("Cloudflareへのデプロイ設定", () => {
   });
 
   it("PRを閉じたときはビルドしないので、Previewを消すWorker名は本番のWorker名をワークフローで渡す", () => {
-    expect(previewWorkflow.env.WORKER_NAME).toBe(cloudflare.name);
+    expect(cleanupWorkflow.env.WORKER_NAME).toBe(cloudflare.name);
+  });
+
+  it.each([
+    { output: "Preview not found. [code: 10025]", status: 1, expected: 0 },
+    { output: "Authentication error [code: 10000]", status: 1, expected: 1 },
+    { output: "Deleted Preview pr-1", status: 0, expected: 0 },
+  ])(
+    "Previewの削除が「$output」で終わったとき、片付けのステップは $expected で終わる",
+    ({ output, status, expected }) => {
+      const deletePreview = cleanupWorkflow.jobs.cleanup.steps.find((s) =>
+        s.run?.includes("wrangler preview delete"),
+      );
+      const bin = mkdtempSync(join(tmpdir(), "fake-pnpm-"));
+      writeFileSync(join(bin, "pnpm"), `#!/bin/sh\necho "${output}" >&2\nexit ${status}\n`, {
+        mode: 0o755,
+      });
+      const result = spawnSync("bash", ["-e", "-c", deletePreview?.run ?? "exit 99"], {
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, PREVIEW_NAME: "pr-1" },
+        encoding: "utf8",
+      });
+      expect(result.status).toBe(expected);
+      expect(result.stdout).toContain(output);
+    },
+  );
+
+  it("PRのデプロイが走っている間に片付けを始めず、同じPRのデプロイと片付けを順に実行する", () => {
+    expect(previewWorkflow.concurrency.group).toBe(
+      "preview-${{ github.event.pull_request.number }}",
+    );
+    expect(cleanupWorkflow.concurrency.group).toBe(
+      "preview-${{ github.event.pull_request.number || inputs.pr_number }}",
+    );
   });
 
   it("Previewの削除に失敗しても、PR用のD1・KV・R2の削除は続けて実行する", () => {
-    const steps = previewWorkflow.jobs.cleanup.steps;
+    const steps = cleanupWorkflow.jobs.cleanup.steps;
     const deletePreview = steps.find((s) => s.run?.includes("wrangler preview delete"));
     const later = steps.filter(
       (s) =>
@@ -128,20 +170,20 @@ describe("Cloudflareへのデプロイ設定", () => {
   });
 
   it("後片付けに失敗したPRのリソースを、PR番号を指定して手で消せる", () => {
-    expect(previewWorkflow.on.workflow_dispatch?.inputs.pr_number).toMatchObject({
+    expect(cleanupWorkflow.on.workflow_dispatch?.inputs.pr_number).toMatchObject({
       type: "number",
       required: true,
     });
-    expect(previewWorkflow.jobs.cleanup.if).toContain("github.event_name == 'workflow_dispatch'");
-    expect(previewWorkflow.env.PREVIEW_DB).toBe(
+    expect(cleanupWorkflow.jobs.cleanup.if).toContain("github.event_name == 'workflow_dispatch'");
+    expect(cleanupWorkflow.env.PREVIEW_DB).toBe(
       "card-manager-pr-${{ github.event.pull_request.number || inputs.pr_number }}",
     );
-    expect(previewWorkflow.env.PREVIEW_KV).toBe(previewWorkflow.env.PREVIEW_DB);
-    expect(previewWorkflow.env.PREVIEW_BUCKET).toBe(previewWorkflow.env.PREVIEW_DB);
+    expect(cleanupWorkflow.env.PREVIEW_KV).toBe(cleanupWorkflow.env.PREVIEW_DB);
+    expect(cleanupWorkflow.env.PREVIEW_BUCKET).toBe(cleanupWorkflow.env.PREVIEW_DB);
   });
 
   it("R2のバケットは空でないと消せないので、PR用のD1が残っているうちに名刺画像を消してからバケットを消す", () => {
-    const steps = previewWorkflow.jobs.cleanup.steps;
+    const steps = cleanupWorkflow.jobs.cleanup.steps;
     expect(runsAfter(steps, "r2 bucket delete", "wrangler d1 delete")).toBe(true);
     const bucketStep = steps.find((s) => s.run?.includes("r2 bucket delete"))?.run ?? "";
     expect(bucketStep.indexOf("r2 object delete")).toBeLessThan(
@@ -168,7 +210,7 @@ describe("Cloudflareへのデプロイ設定", () => {
   });
 
   it("手で後片付けを実行しても、開いているPRのリソースは消さない", () => {
-    const [guard] = previewWorkflow.jobs.cleanup.steps;
+    const [guard] = cleanupWorkflow.jobs.cleanup.steps;
     expect(guard?.if).toBe("github.event_name == 'workflow_dispatch'");
     expect(guard?.run).toContain('[ "$state" = "OPEN" ]');
     expect(guard?.run).toContain("exit 1");

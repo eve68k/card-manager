@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { parse } from "yaml";
 
-type Trigger = { paths?: string[]; "paths-ignore"?: string[] };
+type Trigger = { types?: string[]; paths?: string[]; "paths-ignore"?: string[] };
 type Workflow = { on: Record<string, Trigger | null> };
 
 function workflow(file: string): Workflow {
@@ -76,5 +76,30 @@ describe("アプリの動作に影響しない変更ではデプロイを省く"
     expect(ci.pull_request?.paths).toBeUndefined();
     expect(ci.pull_request?.["paths-ignore"]).toBeUndefined();
     expect(workflow("pull-request-title.yml").on.pull_request?.["paths-ignore"]).toBeUndefined();
+  });
+});
+
+describe("PRを閉じたときの片付けは、変更したパスにかかわらず実行する", () => {
+  const preview = workflow("preview.yml").on.pull_request;
+  const cleanup = workflow("preview-cleanup.yml").on.pull_request;
+
+  it("片付けのワークフローはPRを閉じたときに起動し、パスで絞らない", () => {
+    expect(cleanup?.types).toEqual(["closed"]);
+    expect(cleanup?.paths).toBeUndefined();
+    expect(cleanup?.["paths-ignore"]).toBeUndefined();
+  });
+
+  it("パスで絞るプレビューのワークフローは、PRを閉じたときには起動しない", () => {
+    expect(preview?.types).not.toContain("closed");
+  });
+
+  it("どのワークフローも、パスで絞ったままPRを閉じたときに起動しない", () => {
+    const files = readdirSync(".github/workflows").filter((file) => file.endsWith(".yml"));
+    const filteredOnClose = files.filter((file) => {
+      const trigger = workflow(file).on.pull_request;
+      const filtered = trigger?.paths !== undefined || trigger?.["paths-ignore"] !== undefined;
+      return filtered && (trigger?.types ?? []).includes("closed");
+    });
+    expect(filteredOnClose).toEqual([]);
   });
 });
