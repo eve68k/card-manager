@@ -1,15 +1,13 @@
 import type { Quad } from "./card-crop";
+import { cornerAnswerResponseSchema, type CornerAnswer } from "./card-corners";
 import { parseCardOcrResponse, type CardReading } from "./card-ocr";
 import { CardOcrFailure, cardOcrFailureFromStatus } from "./card-ocr-failure";
 import type { ReadCard } from "./components/CardOcrPanel";
 
-export async function requestCardOcr(
-  image: string,
-  send: typeof fetch = fetch,
-): Promise<CardReading> {
+async function postImage(path: string, image: string, send: typeof fetch): Promise<unknown> {
   let response: Response;
   try {
-    response = await send("/api/card-ocr", {
+    response = await send(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image }),
@@ -19,18 +17,35 @@ export async function requestCardOcr(
   }
   if (response.redirected) throw new CardOcrFailure("session");
   if (!response.ok) throw new CardOcrFailure(cardOcrFailureFromStatus(response.status));
-  let body: unknown;
   try {
-    body = await response.json();
+    return await response.json();
   } catch (cause) {
     throw new CardOcrFailure("service", { cause });
   }
+}
+
+export async function requestCardCorners(
+  mosaic: string,
+  send: typeof fetch = fetch,
+): Promise<CornerAnswer> {
+  const parsed = cornerAnswerResponseSchema.safeParse(
+    await postImage("/api/card-corners", mosaic, send),
+  );
+  if (!parsed.success) throw new CardOcrFailure("unreadable");
+  return parsed.data.corners;
+}
+
+export async function requestCardOcr(
+  image: string,
+  send: typeof fetch = fetch,
+): Promise<CardReading> {
+  const body = await postImage("/api/card-ocr", image, send);
   const reading = parseCardOcrResponse(body, 1);
   if (!reading) throw new CardOcrFailure("unreadable");
   return reading;
 }
 
-export type PreparedCard = { image: string; located: (corners: Quad | null) => void };
+export type PreparedCard = { image: string; located: (corners: Quad | null) => Promise<void> };
 
 export function readCardWithServer(
   prepare: (file: File) => Promise<PreparedCard>,
@@ -47,10 +62,10 @@ export function readCardWithServer(
     try {
       reading = await requestCardOcr(prepared.image, send);
     } catch (error) {
-      prepared.located(null);
+      void prepared.located(null);
       throw error;
     }
-    prepared.located(reading.corners);
+    void prepared.located(reading.corners);
     return { name: reading.name, affiliation: reading.affiliation };
   };
 }

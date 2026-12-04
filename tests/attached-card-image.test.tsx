@@ -24,15 +24,21 @@ afterEach(async () => {
   for (const view of mounted.splice(0)) await view.unmount();
 });
 
+type Fit = (loaded: CropPhoto, corners: Quad) => Promise<Quad>;
+
+const scaleToPhoto: Fit = async (loaded, corners) => scaleQuad(corners, loaded.size);
+
 function Harness({
   onPrepare,
+  fit,
 }: {
   onPrepare: (prepare: (file: File) => Promise<PreparedCard>) => void;
+  fit: Fit;
 }) {
   const [image, setImage] = useState("");
   const { attached, prepare, recrop, detach } = useAttachedCardPhoto({
     load: async () => photo,
-    fit: (loaded, corners) => scaleQuad(corners, loaded.size),
+    fit,
     crop: (_photo, quad) => `cropped:${quad.map((p) => `${p.x},${p.y}`).join(" ")}`,
     setImage,
   });
@@ -51,9 +57,9 @@ function Harness({
   );
 }
 
-async function mount() {
+async function mount(fit: Fit = scaleToPhoto) {
   let prepare!: (file: File) => Promise<PreparedCard>;
-  const view = await render(<Harness onPrepare={(p) => (prepare = p)} />);
+  const view = await render(<Harness onPrepare={(p) => (prepare = p)} fit={fit} />);
   mounted.push(view);
   const prepared = await act(() => prepare(file));
   const image = () => view.container.querySelector("#image")?.textContent;
@@ -73,6 +79,39 @@ describe("新規登録で添付する名刺画像", () => {
     await act(async () => prepared.located(normalized));
     expect(image()).toBe("cropped:40,30 360,30 360,270 40,270");
     expect(container.textContent).toContain(ATTACHED_CARD_IMAGE_HINTS.located);
+  });
+
+  it("四隅を合わせ込む間は読み取り中のまま待ち、合わせ込んだ四隅で切り抜く", async () => {
+    let finish!: (quad: Quad) => void;
+    const fit = vi.fn<Fit>(() => new Promise((resolve) => (finish = resolve)));
+    const { container, prepared, image } = await mount(fit);
+    let located!: Promise<void>;
+    await act(async () => {
+      located = prepared.located(normalized);
+    });
+    expect(fit).toHaveBeenCalledWith(photo, normalized);
+    expect(image()).toBe(photo.url);
+    expect(container.textContent).toContain(ATTACHED_CARD_IMAGE_HINTS.reading);
+    await act(async () => {
+      finish([
+        { x: 42, y: 31 },
+        { x: 358, y: 33 },
+        { x: 361, y: 268 },
+        { x: 39, y: 269 },
+      ]);
+      await located;
+    });
+    expect(image()).toBe("cropped:42,31 358,33 361,268 39,269");
+    expect(container.textContent).toContain(ATTACHED_CARD_IMAGE_HINTS.located);
+  });
+
+  it("四隅を枠にする処理そのものが失敗したら、写真全体のまま直し方を伝える", async () => {
+    const { container, prepared, image } = await mount(async () => {
+      throw new Error("failed");
+    });
+    await act(async () => prepared.located(normalized));
+    expect(image()).toBe(photo.url);
+    expect(container.textContent).toContain(ATTACHED_CARD_IMAGE_HINTS.notFound);
   });
 
   it("四隅を読み取れなければ、写真全体のまま直し方を伝える", async () => {

@@ -1,6 +1,13 @@
 import { CARD_IMAGE_MAX_EDGE } from "./card-ocr";
 import { croppedSize, scaleQuad, warpQuad, type Pixels, type Quad, type Size } from "./card-crop";
-import { refineCardQuad } from "./card-edge";
+import {
+  CORNER_MOSAIC_SIZE,
+  CORNER_TILE_SIZE,
+  cornerTile,
+  fitCorners,
+  type CornerWindow,
+} from "./card-corners";
+import { requestCardCorners } from "./card-ocr-client";
 
 export type CardPhoto = {
   url: string;
@@ -42,6 +49,35 @@ export function cropCardPhoto(photo: CardPhoto, quad: Quad): string {
   return canvas.toDataURL("image/jpeg", 0.85);
 }
 
-export function fitCardCorners(photo: CardPhoto, corners: Quad): Quad {
-  return refineCardQuad(photo.pixels, scaleQuad(corners, photo.size));
+function cornerMosaic(photo: CardPhoto, windows: CornerWindow[]): string {
+  const source = canvasOf(photo.size);
+  source.context.putImageData(
+    new ImageData(photo.pixels.data, photo.size.width, photo.size.height),
+    0,
+    0,
+  );
+  const mosaic = canvasOf({ width: CORNER_MOSAIC_SIZE, height: CORNER_MOSAIC_SIZE });
+  mosaic.context.fillStyle = "#808080";
+  mosaic.context.fillRect(0, 0, CORNER_MOSAIC_SIZE, CORNER_MOSAIC_SIZE);
+  windows.forEach((window, i) => {
+    const tile = cornerTile(i);
+    mosaic.context.drawImage(
+      source.canvas,
+      window.x,
+      window.y,
+      window.size,
+      window.size,
+      tile.x,
+      tile.y,
+      CORNER_TILE_SIZE,
+      CORNER_TILE_SIZE,
+    );
+  });
+  return mosaic.canvas.toDataURL("image/jpeg", 0.9);
+}
+
+export function fitCardCorners(photo: CardPhoto, corners: Quad): Promise<Quad> {
+  return fitCorners(scaleQuad(corners, photo.size), photo.size, (windows) =>
+    requestCardCorners(cornerMosaic(photo, windows)),
+  );
 }

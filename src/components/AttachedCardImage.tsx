@@ -87,7 +87,7 @@ export function useAttachedCardPhoto<P extends CropPhoto>({
   setImage,
 }: {
   load: (file: File) => Promise<P>;
-  fit: (photo: P, corners: Quad) => Quad;
+  fit: (photo: P, corners: Quad) => Promise<Quad>;
   crop: (photo: P, quad: Quad) => string;
   setImage: (image: string) => void;
 }) {
@@ -107,10 +107,11 @@ export function useAttachedCardPhoto<P extends CropPhoto>({
     latest.current.setImage(photo.url);
     return {
       image: photo.url,
-      located: (corners) => {
+      located: async (corners) => {
+        if (current.current?.photo !== photo) return;
+        const pixels = corners && (await latest.current.fit(photo, corners).catch(() => null));
         const now = current.current;
         if (now?.photo !== photo) return;
-        const pixels = corners ? latest.current.fit(photo, corners) : null;
         setAttached({
           ...now,
           frame: pixels ? { status: "located", corners: pixels } : { status: "notFound" },

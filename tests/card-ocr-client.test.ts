@@ -1,6 +1,6 @@
 import "./dom";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { readCardWithServer, requestCardOcr } from "../src/card-ocr-client";
+import { readCardWithServer, requestCardCorners, requestCardOcr } from "../src/card-ocr-client";
 import { CardOcrFailure, type CardOcrFailureKind } from "../src/card-ocr-failure";
 
 const image = "data:image/jpeg;base64,/9j/AA==";
@@ -17,6 +17,27 @@ async function failureOf(promise: Promise<unknown>): Promise<CardOcrFailureKind>
 function respond(response: Response) {
   return vi.fn<typeof fetch>(async () => response);
 }
+
+describe("requestCardCorners", () => {
+  it("並べた画像を角の位置を尋ねる API に送り、答えた角を返す", async () => {
+    const corners = [{ x: 0.1, y: 0.2 }, null, { x: 0.9, y: 0.8 }, { x: 0.1, y: 0.9 }];
+    const send = respond(Response.json({ corners }));
+    await expect(requestCardCorners(image, send)).resolves.toEqual(corners);
+    expect(send).toHaveBeenCalledWith(
+      "/api/card-corners",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ image }) }),
+    );
+  });
+
+  it("形の違う応答は unreadable、上限に達したら busy の失敗にする", async () => {
+    expect(
+      await failureOf(requestCardCorners(image, respond(Response.json({ corners: [] })))),
+    ).toBe("unreadable");
+    expect(
+      await failureOf(requestCardCorners(image, respond(new Response("{}", { status: 429 })))),
+    ).toBe("busy");
+  });
+});
 
 describe("requestCardOcr", () => {
   it("読み取れた名前と所属を返し、四隅が無ければ null にする", async () => {
