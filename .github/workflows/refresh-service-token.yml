@@ -10,13 +10,25 @@ concurrency:
 
 permissions: {}
 
-env:
-  CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
-
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      - name: Fail when a required secret is not set
+        env:
+          CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN: ${{ secrets.CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+        run: |
+          missing=""
+          for name in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN CF_ACCESS_CLIENT_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=GitHub Secrets が足りません::Settings > Secrets and variables > Actions に次を登録してください:$missing"
+            exit 1
+          fi
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -30,7 +42,21 @@ jobs:
 
   check-deploy-token:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      - name: Fail when a required secret is not set
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          missing=""
+          for name in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=GitHub Secrets が足りません::Settings > Secrets and variables > Actions に次を登録してください:$missing"
+            exit 1
+          fi
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
