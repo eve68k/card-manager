@@ -19,7 +19,7 @@ const job = workflow.jobs["check-deploy-token"]!;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const now = new Date("2026-12-07T03:17:00Z");
-const accountId = "26f8a373d52d06677bba9537fd885e72";
+const accountId = "0123456789abcdef0123456789abcdef";
 
 function token(overrides: Partial<VerifiedToken> = {}): VerifiedToken {
   return {
@@ -46,7 +46,7 @@ describe("デプロイ用APIトークンの期限確認のワークフロー", (
         [...value.matchAll(/secrets\.(\w+)/gu)].map((match) => match[1]),
       ),
     );
-    expect(secrets).toEqual(["CLOUDFLARE_API_TOKEN"]);
+    expect(new Set(secrets)).toEqual(new Set(["CLOUDFLARE_API_TOKEN"]));
   });
 
   it("期限確認のスクリプトを実行する", () => {

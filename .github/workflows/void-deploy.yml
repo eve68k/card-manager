@@ -24,24 +24,50 @@ jobs:
   deploy:
     needs: check
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_WORKER_NAME: ${{ secrets.CLOUDFLARE_WORKER_NAME }}
+      CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+      CLOUDFLARE_KV_NAMESPACE_ID: ${{ secrets.CLOUDFLARE_KV_NAMESPACE_ID }}
+      CLOUDFLARE_R2_BUCKET_NAME: ${{ secrets.CLOUDFLARE_R2_BUCKET_NAME }}
+      CLOUDFLARE_CUSTOM_DOMAIN: ${{ secrets.CLOUDFLARE_CUSTOM_DOMAIN }}
     steps:
+      - name: Fail when a required secret is not set
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_WORKER_NAME CLOUDFLARE_D1_DATABASE_ID CLOUDFLARE_KV_NAMESPACE_ID CLOUDFLARE_R2_BUCKET_NAME; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=GitHub Secrets が足りません::Settings > Secrets and variables > Actions に次を登録してください:$missing"
+            exit 1
+          fi
+      - name: Warn that the Worker is published on workers.dev when no custom domain is set
+        if: env.CLOUDFLARE_CUSTOM_DOMAIN == ''
+        run: echo "::warning title=CLOUDFLARE_CUSTOM_DOMAIN が未設定です::独自ドメインを使わず workers.dev で公開します。Cloudflare Access で workers.dev を保護してください"
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
       - name: Ensure the production R2 bucket, because void deploy reuses a bucket named in void.config.ts without creating it
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: 26f8a373d52d06677bba9537fd885e72
-          BUCKET: card-manager-card-images
         run: |
-          if ! pnpm exec wrangler r2 bucket info "$BUCKET" --json > /dev/null; then
-            pnpm exec wrangler r2 bucket create "$BUCKET"
+          if ! pnpm exec wrangler r2 bucket info "$CLOUDFLARE_R2_BUCKET_NAME" --json > /dev/null; then
+            pnpm exec wrangler r2 bucket create "$CLOUDFLARE_R2_BUCKET_NAME"
           fi
+      - name: Build with the production resources to record the lock that the deploy should keep
+        run: |
+          pnpm build
+          cp void.lock.json "$RUNNER_TEMP/void.lock.before-deploy.json"
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: pnpm exec void deploy --platform cloudflare
-      - name: Fail when the deploy recorded resources that are not committed
-        run: node scripts/check-void-lock.ts
+      - name: Fail when the deploy recorded resources that are not declared in void.config.ts
+        run: node scripts/check-void-lock.ts --built-before-deploy "$RUNNER_TEMP/void.lock.before-deploy.json"

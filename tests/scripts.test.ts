@@ -1,8 +1,12 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { commentLines } from "../scripts/check-comments";
 import { changedFiles, migrationsMissingFromJournal } from "../scripts/check-migrations";
 import {
-  entriesMissingFromCommittedLock,
+  entriesMissingFromBaseline,
   githubErrorAnnotation,
   lockDriftMessage,
 } from "../scripts/check-void-lock";
@@ -79,26 +83,61 @@ describe("void.lock.jsonの差分の検査", () => {
         kv_namespaces: [{ binding: "KV", id: "kv1" }],
       },
     };
-    expect(entriesMissingFromCommittedLock(committed, current)).toEqual([
+    expect(entriesMissingFromBaseline(committed, current)).toEqual([
       'kv_namespaces: {"binding":"KV","id":"kv1"}',
     ]);
   });
 
   it("コミット済みのエントリは返さない", () => {
-    expect(entriesMissingFromCommittedLock(committed, committed)).toEqual([]);
+    expect(entriesMissingFromBaseline(committed, committed)).toEqual([]);
   });
 
   it("失敗メッセージに、書き足すエントリと直す手順を含める", () => {
-    const message = lockDriftMessage(['kv_namespaces: {"binding":"KV","id":"kv1"}']);
+    const message = lockDriftMessage(['kv_namespaces: {"binding":"KV","id":"kv1"}'], {
+      kind: "commit",
+    });
     expect(message).toContain('kv_namespaces: {"binding":"KV","id":"kv1"}');
     expect(message).toContain("void.config.ts");
     expect(message).toContain("pnpm build");
   });
 
+  it("書き足すIDはvoid.config.tsに直接書かず、環境変数とGitHub Secretsで渡すよう示す", () => {
+    const message = lockDriftMessage(['kv_namespaces: {"binding":"KV","id":"kv1"}'], {
+      kind: "build",
+      path: "/tmp/void.lock.json",
+    });
+    expect(message).toContain("void deploy");
+    expect(message).toContain("環境変数");
+    expect(message).toContain("GitHub Secrets");
+  });
+
   it("書き足すエントリがなければ、lockを作り直す手順だけを示す", () => {
-    const message = lockDriftMessage([]);
+    const message = lockDriftMessage([], { kind: "commit" });
     expect(message).toContain("pnpm build");
     expect(message).not.toContain("書き足す");
+  });
+
+  it.each([
+    { label: "変えていなければ成功する", added: {}, status: 0 },
+    {
+      label: "void.config.tsに無いKVを書き足したら失敗し、書き足すエントリを示す",
+      added: { kv_namespaces: [{ binding: "KV", id: "kv1" }] },
+      status: 1,
+    },
+  ])("deployの前にビルドしたlockと比べて、deployがlockを$label", ({ added, status }) => {
+    const dir = mkdtempSync(join(tmpdir(), "void-lock-"));
+    writeFileSync(join(dir, "before.json"), JSON.stringify(committed));
+    writeFileSync(
+      join(dir, "void.lock.json"),
+      JSON.stringify({ resolved: { ...committed.resolved, ...added } }),
+    );
+    const result = spawnSync(
+      process.execPath,
+      [resolve("scripts/check-void-lock.ts"), "--built-before-deploy", "before.json"],
+      { cwd: dir, encoding: "utf8" },
+    );
+    expect(result.status).toBe(status);
+    if (status === 1) expect(result.stderr).toContain('kv_namespaces: {"binding":"KV","id":"kv1"}');
   });
 
   it("GitHub Actionsの注釈に複数行のメッセージを壊さずに渡す", () => {

@@ -4,7 +4,7 @@ import { previewWranglerConfig } from "../scripts/preview-wrangler-config";
 const built = {
   name: "card-manager",
   account_id: "account",
-  routes: [{ pattern: "card-man.cloud-ae.dev", custom_domain: true }],
+  routes: [{ pattern: "cards.example.com", custom_domain: true }],
   workers_dev: false,
   preview_urls: true,
   compatibility_date: "2026-02-24",

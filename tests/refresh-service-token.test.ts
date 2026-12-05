@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { parse } from "yaml";
-import config from "../void.config";
 import {
   durationMs,
   refreshedExpiryProblems,
@@ -14,8 +13,7 @@ type Step = { uses?: string; run?: string; env?: Record<string, string> };
 const workflow = parse(readFileSync(".github/workflows/refresh-service-token.yml", "utf8")) as {
   on: { schedule?: { cron: string }[]; workflow_dispatch?: unknown };
   permissions: unknown;
-  env: Record<string, string>;
-  jobs: Record<string, { steps: Step[] }>;
+  jobs: Record<string, { env?: Record<string, string>; steps: Step[] }>;
 };
 const steps = workflow.jobs.refresh!.steps;
 
@@ -47,7 +45,9 @@ describe("Service Tokenの定期refreshのワークフロー", () => {
   });
 
   it("デプロイと同じCloudflareアカウントのService Tokenを更新する", () => {
-    expect(workflow.env.CLOUDFLARE_ACCOUNT_ID).toBe(config.cloudflare?.account_id);
+    expect(workflow.jobs.refresh?.env?.CLOUDFLARE_ACCOUNT_ID).toBe(
+      "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}",
+    );
   });
 
   it("refresh専用のAPIトークンを使い、デプロイ用のトークンとClient Secretは渡さない", () => {
@@ -56,10 +56,9 @@ describe("Service Tokenの定期refreshのワークフロー", () => {
         [...value.matchAll(/secrets\.(\w+)/gu)].map((match) => match[1]),
       ),
     );
-    expect(secrets.sort()).toEqual([
-      "CF_ACCESS_CLIENT_ID",
-      "CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN",
-    ]);
+    expect(new Set(secrets)).toEqual(
+      new Set(["CF_ACCESS_CLIENT_ID", "CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN"]),
+    );
   });
 
   it("refreshのスクリプトを実行する", () => {
