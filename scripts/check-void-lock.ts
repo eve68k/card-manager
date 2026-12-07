@@ -47,12 +47,12 @@ export function lockDriftMessage(missing: string[], baseline: Baseline): string 
     lines.push(
       "1. 次のエントリを void.config.ts の cloudflare に書き足す。ID などアカウント固有の値は直接書かず、環境変数で受け取り、GitHub Secrets から渡す",
       ...missing.map((entry) => `   ${entry}`),
-      "2. 環境変数を設定せずに pnpm build を実行して void.lock.json を作り直す",
+      "2. 環境変数を設定せずに vp build を実行して void.lock.json を作り直す",
       "3. void.config.ts と void.lock.json をコミットして PR を出す",
     );
   } else {
     lines.push(
-      "1. 環境変数を設定せずに pnpm build を実行して void.lock.json を作り直す",
+      "1. 環境変数を設定せずに vp build を実行して void.lock.json を作り直す",
       "2. void.lock.json をコミットして PR を出す",
     );
   }

@@ -98,7 +98,7 @@ describe("void.lock.jsonの差分の検査", () => {
     });
     expect(message).toContain('kv_namespaces: {"binding":"KV","id":"kv1"}');
     expect(message).toContain("void.config.ts");
-    expect(message).toContain("pnpm build");
+    expect(message).toContain("vp build");
   });
 
   it("書き足すIDはvoid.config.tsに直接書かず、環境変数とGitHub Secretsで渡すよう示す", () => {
@@ -113,7 +113,7 @@ describe("void.lock.jsonの差分の検査", () => {
 
   it("書き足すエントリがなければ、lockを作り直す手順だけを示す", () => {
     const message = lockDriftMessage([], { kind: "commit" });
-    expect(message).toContain("pnpm build");
+    expect(message).toContain("vp build");
     expect(message).not.toContain("書き足す");
   });
 

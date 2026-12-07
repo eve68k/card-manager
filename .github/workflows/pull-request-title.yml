@@ -11,8 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install Node and pnpm pinned in mise.toml
-        uses: jdx/mise-action@v5
+      - name: Install Node pinned in .node-version
+        uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          run-install: false
       - name: Check the title that becomes the squash merge commit message
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}

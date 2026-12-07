@@ -202,7 +202,7 @@ describe("Cloudflareへのデプロイ設定", () => {
   });
 
   it("PRのビルドの後にvoid.lock.jsonの差分を検査し、void.config.tsと食い違ったままマージさせない", () => {
-    expect(runsAfter(workflowSteps("ci.yml", "check"), "pnpm build", LOCK_CHECK)).toBe(true);
+    expect(runsAfter(workflowSteps("ci.yml", "check"), "vp build", LOCK_CHECK)).toBe(true);
   });
 
   it("PRのプレビューはWorkers Previewsで作り、PR番号の名前で更新・削除する", () => {
@@ -317,10 +317,8 @@ describe("Cloudflareへのデプロイ設定", () => {
   it("本番deployの直前に同じ環境変数でビルドしたlockと、deploy後のlockを比べる", () => {
     const steps = workflowSteps("void-deploy.yml", "deploy");
     const before = "$RUNNER_TEMP/void.lock.before-deploy.json";
-    const build = steps.find((s) => s.run?.includes("pnpm build"))?.run ?? "";
-    expect(build.indexOf("pnpm build")).toBeLessThan(
-      build.indexOf(`cp void.lock.json "${before}"`),
-    );
+    const build = steps.find((s) => s.run?.includes("vp build"))?.run ?? "";
+    expect(build.indexOf("vp build")).toBeLessThan(build.indexOf(`cp void.lock.json "${before}"`));
     expect(runsAfter(steps, `cp void.lock.json "${before}"`, "void deploy")).toBe(true);
     expect(steps.find((s) => s.run?.startsWith(LOCK_CHECK))?.run).toBe(
       `${LOCK_CHECK} --built-before-deploy "${before}"`,

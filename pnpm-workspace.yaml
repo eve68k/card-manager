@@ -1,3 +1,5 @@
+pmOnFail: ignore
+
 minimumReleaseAgeExclude:
   - "@void/deploy-cloudflare@1.12.0"
   - "@void/deploy-core@1.12.0"

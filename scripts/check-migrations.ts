@@ -30,7 +30,7 @@ function journalTags(): string[] {
 }
 
 function voidDb(command: "generate" | "migrate"): void {
-  execFileSync("pnpm", ["exec", "void", "db", command], { stdio: ["ignore", "pipe", "inherit"] });
+  execFileSync("vp", ["exec", "void", "db", command], { stdio: ["ignore", "pipe", "inherit"] });
 }
 
 function main(): void {
@@ -42,7 +42,7 @@ function main(): void {
   );
   if (handWritten.length > 0) {
     problems.push(
-      `マイグレーションを手で書かないでください。db/schema.ts を変更し、pnpm exec void db generate で生成してください: ${handWritten.join(", ")}`,
+      `マイグレーションを手で書かないでください。db/schema.ts を変更し、vp exec void db generate で生成してください: ${handWritten.join(", ")}`,
     );
   }
 
@@ -51,7 +51,7 @@ function main(): void {
   const generated = changedFiles(before, snapshot(MIGRATIONS_DIR));
   if (generated.length > 0) {
     problems.push(
-      `db/schema.ts に対応するマイグレーションがなかったため、void db generate が生成しました。内容を確かめてから、もう一度 pnpm verify を実行してください: ${generated.join(", ")}`,
+      `db/schema.ts に対応するマイグレーションがなかったため、void db generate が生成しました。内容を確かめてから、もう一度 vp run verify を実行してください: ${generated.join(", ")}`,
     );
   } else {
     voidDb("migrate");

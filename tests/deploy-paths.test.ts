@@ -33,7 +33,7 @@ const BUILD_AND_DEPLOY_FILES = [
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
-  "mise.toml",
+  ".node-version",
   ".github/workflows/preview.yml",
   ".github/workflows/void-deploy.yml",
   ".github/workflows/ci.yml",

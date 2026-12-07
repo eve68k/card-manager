@@ -3,9 +3,9 @@ import { spawnSync } from "node:child_process";
 const OUTPUT_TAIL_LINES = 60;
 
 const STEPS: readonly (readonly [string, ...string[]])[] = [
-  ["pnpm", "exec", "vp", "check"],
-  ["pnpm", "exec", "tsc", "--noEmit", "-p", "."],
-  ["pnpm", "exec", "vp", "test", "run"],
+  ["vp", "check"],
+  ["vp", "exec", "tsc", "--noEmit", "-p", "."],
+  ["vp", "test", "run"],
   [process.execPath, "scripts/check-comments.ts"],
   [process.execPath, "scripts/check-migrations.ts"],
 ];
