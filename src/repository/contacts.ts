@@ -24,7 +24,7 @@ import {
 import { storage } from "void/storage";
 import { CARD_IMAGE_CONTENT_TYPE, cardImageUrl, newCardImageObjectKey } from "../card-image";
 import type { ContactInput, ContactSearch, NewContactInput } from "../schemas";
-import { normalizeHandle } from "../social";
+import { normalizeSocialLink } from "../social";
 import { parseTags } from "../tags";
 import { chunkForInClause, chunkRowsForInsert } from "./chunk";
 import { contains, runBatch } from "./sql";
@@ -179,7 +179,7 @@ export async function getContact(id: number) {
     ...contact,
     tags: tagRows.map((t) => t.name),
     events: eventRows,
-    socialLinks: linkRows,
+    socialLinks: linkRows.map(normalizeSocialLink),
     cardImageUrl: cardImageRows[0] ? cardImageUrl(cardImageRows[0].objectKey) : null,
   };
 }
@@ -215,9 +215,7 @@ function relationStatements(
   eventIds: readonly number[],
 ): BatchItem<"sqlite">[] {
   const statements: BatchItem<"sqlite">[] = [];
-  const links = input.socialLinks
-    .map((link) => ({ service: link.service, handle: normalizeHandle(link.service, link.handle) }))
-    .filter((link) => link.handle !== "");
+  const links = input.socialLinks.map(normalizeSocialLink).filter((link) => link.handle !== "");
 
   for (const rows of chunkRowsForInsert(tagIds.map((tagId) => ({ contactId, tagId })))) {
     statements.push(db.insert(contactTags).values(rows));
