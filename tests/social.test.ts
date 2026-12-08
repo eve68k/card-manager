@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
+import { unavatarUrl } from "../src/avatar";
 import {
   displayHandle,
   normalizeHandle,
+  normalizeSocialLink,
   socialLabel,
   socialUrl,
   supportedSocialLinks,
@@ -29,10 +31,72 @@ describe("normalizeHandle", () => {
     expect(normalizeHandle("facebook", "https://www.facebook.com/example")).toBe("example");
   });
 
+  it("LinkedInでは国別やモバイル版のサブドメインのURLからもIDを取り出す", () => {
+    for (const input of [
+      "https://jp.linkedin.com/in/example-123",
+      "https://jp.linkedin.com/in/example-123/?originalSubdomain=jp",
+      "jp.linkedin.com/in/example-123",
+      "https://m.linkedin.com/in/example-123",
+      "https://www.linkedin.com/in/example-123/",
+      "https://linkedin.com/in/example-123",
+    ]) {
+      expect(normalizeHandle("linkedin", input)).toBe("example-123");
+    }
+  });
+
+  it("LinkedInではIDだけの入力も受け付ける", () => {
+    expect(normalizeHandle("linkedin", "example-123")).toBe("example-123");
+    expect(normalizeHandle("linkedin", "@example-123")).toBe("example-123");
+  });
+
+  it("LinkedInに似た別のドメインのURLからはIDを取り出さない", () => {
+    for (const input of [
+      "https://jp.evil-linkedin.com/in/example",
+      "https://jp.linkedin.com.evil.example/in/example",
+    ]) {
+      expect(normalizeHandle("linkedin", input)).toBe(input);
+    }
+  });
+
+  it("URLの中でエンコードされた日本語のIDは、元の文字に戻す", () => {
+    const url = `https://jp.linkedin.com/in/${encodeURIComponent("花子-例")}`;
+    expect(normalizeHandle("linkedin", url)).toBe("花子-例");
+    expect(socialUrl("linkedin", normalizeHandle("linkedin", url))).toBe(
+      `https://www.linkedin.com/in/${encodeURIComponent("花子-例")}`,
+    );
+  });
+
+  it("エンコードされたままのIDだけの値も、元の文字に戻す", () => {
+    expect(normalizeHandle("linkedin", encodeURIComponent("花子-例"))).toBe("花子-例");
+  });
+
+  it("URLのエンコードが壊れていても、エラーにせずそのまま保持する", () => {
+    expect(normalizeHandle("linkedin", "https://jp.linkedin.com/in/example%E5")).toBe("example%E5");
+  });
+
   it("Webサイトの値は前後の空白以外そのまま保持する", () => {
     expect(normalizeHandle("website", "  https://example.com/about  ")).toBe(
       "https://example.com/about",
     );
+  });
+});
+
+describe("normalizeSocialLink", () => {
+  it("URLのまま保存されたLinkedInも、表示・リンク先・アイコンが正しいIDになる", () => {
+    const { service, handle } = normalizeSocialLink({
+      service: "linkedin",
+      handle: "https://jp.linkedin.com/in/example-123",
+    });
+    expect(displayHandle(service, handle)).toBe("@example-123");
+    expect(socialUrl(service, handle)).toBe("https://www.linkedin.com/in/example-123");
+    expect(unavatarUrl(service, handle)).toBe(
+      "https://unavatar.io/linkedin/example-123?fallback=false",
+    );
+  });
+
+  it("対応していないサービスのリンクは変えない", () => {
+    const link = { service: "myspace", handle: "@tom" };
+    expect(normalizeSocialLink(link)).toEqual(link);
   });
 });
 

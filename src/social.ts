@@ -18,22 +18,40 @@ export function isSocialService(value: string): value is SocialService {
   return Object.hasOwn(SOCIAL_SERVICES, value);
 }
 
+function decodeHandle(handle: string): string {
+  try {
+    return decodeURIComponent(handle);
+  } catch {
+    return handle;
+  }
+}
+
 export function normalizeHandle(service: SocialService, input: string): string {
   const trimmed = input.trim();
   const { baseUrl } = SOCIAL_SERVICES[service];
   if (baseUrl === null) return trimmed;
 
-  const withoutScheme = trimmed.replace(/^https?:\/\//, "");
+  const withoutScheme = trimmed
+    .replace(/^https?:\/\//, "")
+    .replace(/^[a-z]+\.(?=linkedin\.com\/)/, "");
   const baseWithoutScheme = baseUrl.replace(/^https?:\/\//, "");
   const hostAliases = [baseWithoutScheme, baseWithoutScheme.replace(/^www\./, "")];
   if (service === "x") hostAliases.push("twitter.com/", "www.twitter.com/");
 
   for (const prefix of hostAliases) {
     if (withoutScheme.startsWith(prefix)) {
-      return withoutScheme.slice(prefix.length).split(/[/?#]/)[0] ?? "";
+      return decodeHandle(withoutScheme.slice(prefix.length).split(/[/?#]/)[0] ?? "");
     }
   }
-  return trimmed.replace(/^@/, "");
+  return decodeHandle(trimmed.replace(/^@/, ""));
+}
+
+export function normalizeSocialLink<Service extends string>(link: {
+  service: Service;
+  handle: string;
+}): { service: Service; handle: string } {
+  const { service, handle } = link;
+  return isSocialService(service) ? { service, handle: normalizeHandle(service, handle) } : link;
 }
 
 export function socialUrl(service: string, handle: string): string | null {
