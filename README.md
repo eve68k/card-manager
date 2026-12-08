@@ -20,23 +20,150 @@ Voidフレームワークを利用しCloudflare上にデプロイする
 
 ## 手元での開発
 
-[Vite+](https://viteplus.dev/guide/) の `vp` を入れておく。Node は `.node-version`、pnpm は `package.json` の `packageManager` のバージョンを `vp` が用意する。CI も同じコマンドを使う。
+[Vite+](https://viteplus.dev/guide/) の `vp` を入れておく。Node と pnpm は、このリポジトリが指定するバージョンを `vp` が用意する。Cloudflare のアカウントは要らない。
+
+リポジトリを clone したディレクトリで、依存を入れ、手元のデータベースに架空のデータを入れてから、開発サーバーを起動する。
 
 ```sh
-vp install            # 依存を入れる
-vp exec void db seed  # 手元の D1 を空にして、架空のデータを入れる
-vp dev                # 開発サーバー
-vp run verify         # 検査 (lint・型・テスト・マイグレーション)
-vp build              # ビルド
+vp install
+vp exec void db seed
+vp dev
 ```
 
-`vp run` は `package.json` の scripts を、`vp exec` は依存に入っているコマンド (`void` など) を実行する。
+`vp exec void db seed` は、手元のデータベースを空にしてからデータを入れ直す。
 
-## デプロイに必要な GitHub Secrets
+名刺の文字の読み取りは、手元でも Cloudflare の Workers AI を呼び出す。使うときだけ `vp exec void cloudflare login` でログインする。ログインしたアカウントの利用枠を消費する。
 
-Cloudflare のアカウント ID やリソースの ID はリポジトリに書かず、デプロイ時に環境変数で `void.config.ts` に渡す。GitHub Actions では次の Secrets から渡す。足りなければ、デプロイ系のワークフローが最初のステップで名前を示して失敗する。
+| コマンド                   | 内容                                            |
+| -------------------------- | ----------------------------------------------- |
+| `vp run verify`            | lint・型・テスト・マイグレーションを検査する    |
+| `vp build`                 | ビルドする                                      |
+| `vp exec void db generate` | `db/schema.ts` の変更からマイグレーションを作る |
 
-- `CLOUDFLARE_ACCOUNT_ID`・`CLOUDFLARE_WORKER_NAME`・`CLOUDFLARE_D1_DATABASE_ID`・`CLOUDFLARE_KV_NAMESPACE_ID`・`CLOUDFLARE_R2_BUCKET_NAME`・`CLOUDFLARE_CUSTOM_DOMAIN`
-- 既存: `CLOUDFLARE_API_TOKEN`・`CF_ACCESS_CLIENT_ID`・`CF_ACCESS_CLIENT_SECRET`・`CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN`
+`void.config.ts` を変えたら `vp build` を実行し、更新された `void.lock.json` も一緒にコミットする。CI が両者の食い違いを検査する。
 
-環境変数が無い手元では、void が手元用とみなす値 (D1・KV の ID `local`、R2 `default`) を使う。`void.lock.json` には、環境変数なしでビルドした ID の無いものをコミットする。
+## 自分の Cloudflare にデプロイする
+
+このリポジトリを Fork し、自分の Cloudflare アカウントで動かす手順。初回だけ手元からデプロイし、そのあとは GitHub Actions が、PR ごとのプレビューと、`main` に入った変更の本番へのデプロイを行う。
+
+**このアプリにはログイン機能が無い。** URL を知っている人なら誰でも名刺を読み書きできてしまうので、[Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) でログインを必須にしてから、デプロイする。
+
+`<…>` は自分の値に置き換える。コマンドは bash か zsh で実行する。
+
+### 1. 用意する
+
+- `vp`、[GitHub CLI](https://cli.github.com/) (`gh auth login` でログインしておく)、[jq](https://jqlang.org/)
+- Cloudflare のアカウント。ダッシュボードで [Zero Trust](https://developers.cloudflare.com/cloudflare-one/setup/) と [R2](https://developers.cloudflare.com/r2/get-started/) を使えるようにしておく。どちらも無料枠があるが、申し込みの手続きが要る
+- 独自ドメインで公開するなら、そのドメインを同じ Cloudflare アカウントに追加しておく。無ければ `workers.dev` の URL で公開する
+
+GitHub でこのリポジトリを Fork し、Fork したほうを clone する。
+
+```sh
+git clone https://github.com/<GitHub のユーザー名>/<リポジトリ名>.git
+cd <リポジトリ名>
+vp install
+```
+
+### 2. Cloudflare Access でログインを必須にする
+
+Worker を作る前に、アカウントのすべての Worker を Access で保護する。Cloudflare の文書によれば、これから作る Worker も、その `workers.dev`・プレビュー・独自ドメインの URL も対象になる。
+
+> [!WARNING]
+> 同じアカウントで公開中のほかの Worker にも、ログインが必要になる。公開のままにしたい Worker があれば、[個別に除外する](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#make-a-worker-public-when-all-workers-are-protected)か、別のアカウントを使う。
+
+1. ダッシュボードの **Workers & Pages** で、**Protect all Workers** の **Enable Access** を選ぶ。対象は **Previews only** ではなく **All traffic** にし、ログインを許す人を選んで適用する
+2. **Zero Trust** > **Access controls** > **Service credentials** > **Service Tokens** で Service Token を作る。デプロイ中に、Void が Access の内側のアプリの起動を確かめるために使う。期間は 1 年にする (無期限にすると、期限を延ばすワークフローが失敗する)。Client Secret は一度しか表示されないので控えておく
+3. **Zero Trust** の Access のアプリケーション一覧で、1 で作られたものを編集し、ポリシーを足す。Action は **Service Auth**、Include は 2 の Service Token にする
+
+### 3. デプロイの設定を書く
+
+clone したディレクトリの 1 つ上に `deploy.env` を作る。秘密の値を誤ってコミットしないよう、リポジトリの外に置く。
+
+```sh
+CLOUDFLARE_ACCOUNT_ID=<アカウント ID>
+CLOUDFLARE_WORKER_NAME=<Worker の名前>
+CLOUDFLARE_R2_BUCKET_NAME=<名刺の画像を置く R2 バケットの名前>
+CLOUDFLARE_CUSTOM_DOMAIN=<公開するドメイン。例: cards.example.com>
+CF_ACCESS_CLIENT_ID=<Service Token の Client ID>
+CF_ACCESS_CLIENT_SECRET=<Service Token の Client Secret>
+```
+
+- アカウント ID は、ダッシュボードの **Workers & Pages** の **Account Details** にある
+- Worker とバケットの名前は、英小文字・数字・ハイフンで決める。まだ使っていない名前にする
+- 独自ドメインを使わないなら、`CLOUDFLARE_CUSTOM_DOMAIN` の行を消す
+
+### 4. 初回のデプロイをする
+
+設定を読み込む。このあとのコマンドは、最後まで同じターミナルで実行する。
+
+```sh
+set -a; . ../deploy.env; set +a
+```
+
+独自ドメインを使うときだけ、アプリの起動を確かめるために Service Token を送る先も指定する。
+
+```sh
+export CF_ACCESS_READINESS_ORIGIN="https://$CLOUDFLARE_CUSTOM_DOMAIN"
+```
+
+R2 バケットを作り、デプロイする。途中で、ブラウザーから Cloudflare にログインする。
+
+```sh
+vp exec cf auth login
+vp exec cf r2 buckets create --name "$CLOUDFLARE_R2_BUCKET_NAME"
+vp exec void connect --platform cloudflare
+vp exec void deploy --platform cloudflare
+```
+
+D1 データベース (`card-manager-db`) と KV は Void が作り、マイグレーションも適用する。同じ名前の D1 データベースがアカウントにすでにあると、それを使うので注意する。
+
+デプロイが失敗で終わっても、Worker は公開されていることがある。その場合も先に手順 5 を確かめ、表示された原因を直してから `vp exec void deploy --platform cloudflare` をやり直す。
+
+### 5. ログインが必須になっていることを確かめる
+
+名刺を登録する前に、公開された URL をブラウザーのプライベートウィンドウで開き、Access のログイン画面が出ることを確かめる。独自ドメインを使うときは、ダッシュボードで Worker の **Deployments** から開ける `workers.dev` の URL も確かめる。
+
+ログインせずにアプリが表示されたら、ダッシュボードでその Worker を削除し、手順 2 の設定を見直してからデプロイをやり直す。
+
+### 6. R2 の使用量を確認できるようにする (任意)
+
+アプリは R2 の使用量を 1 時間ごとに調べ、無料枠の上限が近づくと警告し、画像の保存を止める。設定しなくても使えるが、使用量を確認できていないという注意が画面に出続け、上限が近づいても保存が止まらない。
+
+[API トークン](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)を **Account Analytics** の **Read** 権限で作り、次のコマンドの入力欄に貼る。
+
+```sh
+vp exec void secret put CLOUDFLARE_ANALYTICS_API_TOKEN
+```
+
+### 7. GitHub Actions に引き継ぐ
+
+Void が作った D1 と KV の ID は `void.lock.json` に入っている。`deploy.env` に書き足してから、`void.lock.json` を ID の無い元の内容に戻す。ID の入った `void.lock.json` をコミットすると、CI が失敗する。
+
+```sh
+jq -r '.resolved | "", "CLOUDFLARE_D1_DATABASE_ID=" + (.d1_databases[] | select(.binding == "DB") | .database_id), "CLOUDFLARE_KV_NAMESPACE_ID=" + (.kv_namespaces[] | select(.binding == "KV") | .id)' void.lock.json >> ../deploy.env
+git restore void.lock.json
+```
+
+API トークンを 2 つ作り、これも `deploy.env` に書き足す。トークンの対象は、このアカウントと、使うなら独自ドメインのゾーンだけにする。
+
+```sh
+CLOUDFLARE_API_TOKEN=<デプロイ用のトークン>
+CLOUDFLARE_SERVICE_TOKEN_REFRESH_API_TOKEN=<Service Token の期限を延ばすトークン>
+```
+
+- デプロイ用の権限: Workers の Admin、D1・Workers KV Storage・Workers R2 Storage の Edit。独自ドメインを使うなら、そのゾーンの Workers Routes の Edit も
+- 期限を延ばすトークンの権限: Access: Service Tokens の Edit
+
+`deploy.env` の中身を、Fork したリポジトリの Secrets に登録する。
+
+```sh
+gh secret set --env-file ../deploy.env --repo <GitHub のユーザー名>/<リポジトリ名>
+```
+
+登録できたら、次の 3 つをする。
+
+- Fork したリポジトリの **Actions** タブで、ワークフローを有効にする。**Keep Cloudflare tokens from expiring** が無効のままなら **Enable workflow** を選び、**Run workflow** で一度実行して成功することを確かめる。このワークフローは毎週、Service Token の期限を延ばし、デプロイ用のトークンの期限が 30 日以内に迫ると失敗して知らせる
+- `deploy.env` を、パスワードマネージャーなどの安全な場所に移すか、消す。GitHub に登録した Secrets の値は、あとから読み出せない
+- ここまで使ったターミナルを閉じる。設定が残ったまま `vp build` を実行すると、`void.lock.json` に自分の ID が入る
+
+このあとは、Fork したリポジトリの中で PR を作るとプレビューの URL が PR にコメントされ、`main` にマージすると本番にデプロイされる。文書だけの変更ではデプロイしない。Secrets が足りないときは、ワークフローが最初のステップで足りない名前を示して失敗する。
