@@ -49,27 +49,29 @@ jobs:
         with:
           run-install: false
       - run: vp install --frozen-lockfile
-      - name: Build the production Worker that the preview is attached to
+      - name: Build the Worker as a Preview, the only build that cf previews deploy accepts
+        env:
+          CLOUDFLARE_PREVIEW_BUILD: "true"
         run: vp build
       - name: Ensure a per-PR database so PR migrations never touch production
         run: |
           find_db() {
-            pnpm exec wrangler d1 list --json | jq -r --arg name "$PREVIEW_DB" '.[] | select(.name == $name) | .uuid'
+            vp exec cf d1 list --name "$PREVIEW_DB" | jq -r --arg name "$PREVIEW_DB" '.[] | select(.name == $name) | .uuid'
           }
           id="$(find_db)"
           if [ -z "$id" ]; then
-            pnpm exec wrangler d1 create "$PREVIEW_DB"
+            vp exec cf d1 create --name "$PREVIEW_DB"
             id="$(find_db)"
           fi
           echo "PREVIEW_DB_ID=$id" >> "$GITHUB_ENV"
-      - name: Ensure a per-PR KV namespace to replace the placeholder id in wrangler.json
+      - name: Ensure a per-PR KV namespace to replace the placeholder id in the build
         run: |
           find_kv() {
-            pnpm exec wrangler kv namespace list | jq -r --arg name "$PREVIEW_KV" '.[] | select(.title == $name) | .id'
+            vp exec cf kv namespaces list --per-page 1000 | jq -r --arg name "$PREVIEW_KV" '.[] | select(.title == $name) | .id'
           }
           id="$(find_kv)"
           if [ -z "$id" ]; then
-            pnpm exec wrangler kv namespace create "$PREVIEW_KV"
+            vp exec cf kv namespaces create --title "$PREVIEW_KV"
             id="$(find_kv)"
           fi
           if [ -z "$id" ]; then
@@ -79,32 +81,32 @@ jobs:
           echo "PREVIEW_KV_ID=$id" >> "$GITHUB_ENV"
       - name: Ensure a per-PR R2 bucket so preview uploads never reach production images
         run: |
-          if ! pnpm exec wrangler r2 bucket info "$PREVIEW_BUCKET" --json > /dev/null; then
-            pnpm exec wrangler r2 bucket create "$PREVIEW_BUCKET"
+          if ! vp exec cf r2 buckets get "$PREVIEW_BUCKET" > /dev/null; then
+            vp exec cf r2 buckets create --name "$PREVIEW_BUCKET"
           fi
-      - name: Write a wrangler config whose top level and previews block both point at the per-PR resources
+      - name: Point the built Worker at the per-PR resources
         run: |
-          node scripts/preview-wrangler-config.ts \
-            --input dist/ssr/wrangler.json \
-            --output dist/ssr/wrangler.preview.json \
+          node scripts/preview-build-output.ts \
+            --worker-config .cloudflare/output/v1/workers/default/worker.config.json \
             --database-name "$PREVIEW_DB" \
             --database-id "$PREVIEW_DB_ID" \
             --kv-id "$PREVIEW_KV_ID" \
-            --bucket-name "$PREVIEW_BUCKET" \
-            --migrations-dir "$GITHUB_WORKSPACE/db/migrations"
+            --bucket-name "$PREVIEW_BUCKET"
       - name: Apply migrations
-        run: pnpm exec wrangler d1 migrations apply DB --remote -c dist/ssr/wrangler.preview.json
-      - name: Deploy Workers Preview
-        env:
-          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
+        run: vp exec cf d1 migrations apply "$PREVIEW_DB_ID" --dir db/migrations
+      - name: Fail when the dashboard adds bindings to every Preview, because cf cannot ignore them
         run: |
-          pnpm exec wrangler preview \
-            -c dist/ssr/wrangler.preview.json \
-            --name "$PREVIEW_NAME" \
-            --ignore-base-config \
-            --tag "$PREVIEW_NAME" \
-            --message "PR #${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }}"
-          url="$(jq -er 'select(.type == "preview") | .preview_urls[0]' "$WRANGLER_OUTPUT_FILE_PATH")"
+          worker="$(vp exec cf workers get "$CLOUDFLARE_WORKER_NAME")"
+          bindings="$(jq -r '.previews_base_config.env // {} | keys | join(" ")' <<< "$worker")"
+          if [ -n "$bindings" ]; then
+            echo "::error title=Preview の Base configuration に binding があります::ダッシュボードから消し、void.config.ts に書いてください: $bindings"
+            exit 1
+          fi
+      - name: Deploy Workers Preview
+        run: |
+          preview="$(vp exec cf previews deploy --prebuilt --preview-name "$PREVIEW_NAME")"
+          echo "$preview"
+          url="$(jq -er '.preview_urls[0]' <<< "$preview")"
           echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
       - name: Comment preview URL
         env:

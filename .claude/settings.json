@@ -41,7 +41,10 @@
       "Bash(pnpm exec void deploy:*)",
       "Bash(vp exec wrangler:*)",
       "Bash(vpx wrangler:*)",
-      "Bash(pnpm exec wrangler:*)"
+      "Bash(pnpm exec wrangler:*)",
+      "Bash(vp exec cf:*)",
+      "Bash(vpx cf:*)",
+      "Bash(pnpm exec cf:*)"
     ]
   },
   "hooks": {
