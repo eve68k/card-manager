@@ -50,8 +50,10 @@ jobs:
         if: env.CLOUDFLARE_CUSTOM_DOMAIN == ''
         run: echo "::warning title=CLOUDFLARE_CUSTOM_DOMAIN が未設定です::独自ドメインを使わず workers.dev で公開します。Cloudflare Access で workers.dev を保護してください"
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-      - run: pnpm install --frozen-lockfile
+      - uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          run-install: false
+      - run: vp install --frozen-lockfile
       - name: Ensure the production R2 bucket, because void deploy reuses a bucket named in void.config.ts without creating it
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -61,13 +63,13 @@ jobs:
           fi
       - name: Build with the production resources to record the lock that the deploy should keep
         run: |
-          pnpm build
+          vp build
           cp void.lock.json "$RUNNER_TEMP/void.lock.before-deploy.json"
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-        run: pnpm exec void deploy --platform cloudflare
+        run: vp exec void deploy --platform cloudflare
       - name: Fail when the deploy recorded resources that are not declared in void.config.ts
         run: node scripts/check-void-lock.ts --built-before-deploy "$RUNNER_TEMP/void.lock.before-deploy.json"

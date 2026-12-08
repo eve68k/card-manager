@@ -29,26 +29,26 @@ git switch -c <内容を表す英語の短い名前> origin/main
 
 - Void の API は `node_modules/void/docs/` を読んでから使う
 - 振る舞いを変えたら `tests/` にテストを足す
-- スキーマを変えたら `pnpm exec void db generate` でマイグレーションを作る
+- スキーマを変えたら `vp exec void db generate` でマイグレーションを作る
 
 ## 4. 検証する
 
 ```sh
-pnpm exec vp check --fix
-pnpm verify
+vp check --fix
+vp run verify
 ```
 
 画面を変えたら、変えたページをスマートフォン幅 (390px) で撮る。撮るページのパスを引数で渡す。
 
 ```sh
-pnpm screenshot / /contacts/1
+vp run screenshot / /contacts/1
 ```
 
 - プロジェクトを一時ディレクトリに複製し、`db/seed.ts` のデータを入れた dev サーバーで撮る。手元の D1 のデータは使わず、書き換えもしない
 - 画像は `.screenshots/` に出る。Read で開いて、崩れ・はみ出し・意図しない表示がないかを確かめ、あれば直して撮り直す
 - seed のデータで表せない画面なら、`db/seed.ts` に架空のデータを足す。実在の人のデータは入れない
 - 同じ画面に状態ごとの出し分け (エラーの種類、警告の段階、空の状態など) があるなら、状態ごとに撮って PR にコメントで貼る。メニューやダイアログなど操作で開くものは開いた状態も撮る。seed で作れない状態 (KV の値など) は、撮影用の一時コピーにだけ dev 専用のルート (`routes/*.dev.ts`) を足して作り、リポジトリには入れない
-- 初めて撮るときに Chromium がないと言われたら `pnpm exec playwright install chromium` を実行する
+- 初めて撮るときに Chromium がないと言われたら `vp exec playwright install chromium` を実行する
 
 確かめられなかったことは PR に「未確認」と書く。
 
@@ -68,7 +68,7 @@ gh pr view <PR番号> --comments   # プレビューの URL はボットのコ�
 画面を変えた PR には、4 で撮ったスクリーンショットをコメントで貼る。push し直して撮り直したら、もう一度実行する。前のスクリーンショットのコメントは消され、置き換わる。
 
 ```sh
-pnpm screenshot:post <PR番号>
+vp run screenshot:post <PR番号>
 ```
 
 CI が落ちたら直して push し直す。プレビューは Cloudflare Access の内側にあるため、開けなければ無理に試さず「プレビューは未確認」とする。

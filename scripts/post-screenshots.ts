@@ -39,7 +39,7 @@ function gh(args: string[], options: { cwd?: string; input?: string } = {}): str
 function main(): void {
   const pullRequest = process.argv[2];
   if (!pullRequest || !/^\d+$/.test(pullRequest)) {
-    throw new Error("PR の番号を引数で渡してください (例: pnpm screenshot:post 20)");
+    throw new Error("PR の番号を引数で渡してください (例: vp run screenshot:post 20)");
   }
   const outputDir = join(process.cwd(), SCREENSHOT_DIR);
   const screenshots = JSON.parse(
