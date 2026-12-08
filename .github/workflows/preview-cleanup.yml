@@ -61,12 +61,12 @@ jobs:
       - name: Delete Workers Preview
         id: delete-preview
         run: |
-          if output="$(pnpm exec wrangler preview delete --worker-name "$CLOUDFLARE_WORKER_NAME" --name "$PREVIEW_NAME" --skip-confirmation 2>&1)"; then
+          if output="$(vp exec cf previews delete "$PREVIEW_NAME" --worker "$CLOUDFLARE_WORKER_NAME" --force 2>&1)"; then
             echo "$output"
             exit 0
           fi
           echo "$output"
-          if grep -q "code: 10025" <<< "$output"; then
+          if grep -qF "[10025]" <<< "$output"; then
             echo "Preview $PREVIEW_NAME does not exist; nothing to delete"
             exit 0
           fi
@@ -74,28 +74,30 @@ jobs:
       - name: Delete preview R2 bucket after deleting the card images the preview database points to
         if: ${{ !cancelled() && steps.delete-preview.outcome != 'skipped' }}
         run: |
-          if ! pnpm exec wrangler r2 bucket info "$PREVIEW_BUCKET" --json > /dev/null; then
+          if ! vp exec cf r2 buckets get "$PREVIEW_BUCKET" > /dev/null; then
             exit 0
           fi
-          if pnpm exec wrangler d1 list --json | jq -e --arg name "$PREVIEW_DB" 'any(.[]; .name == $name)' > /dev/null; then
-            pnpm exec wrangler d1 execute "$PREVIEW_DB" --remote --json \
-              --command "SELECT object_key FROM contact_card_images" \
-              | jq -r '.[].results[].object_key' \
-              | while read -r key; do
-                  pnpm exec wrangler r2 object delete "$PREVIEW_BUCKET/$key" --remote
+          id="$(vp exec cf d1 list --name "$PREVIEW_DB" | jq -r --arg name "$PREVIEW_DB" '.[] | select(.name == $name) | .uuid')"
+          if [ -n "$id" ]; then
+            vp exec cf d1 query "$id" --sql "SELECT object_key FROM contact_card_images" \
+              | jq -c '[.[].results[].object_key] | range(0; length; 1000) as $i | .[$i:$i + 1000]' \
+              | while read -r keys; do
+                  vp exec cf r2 objects bulk-delete --bucket-name "$PREVIEW_BUCKET" --body "$keys" --force < /dev/null \
+                    || echo "Some card images were not deleted; deleting the bucket fails if any remain"
                 done
           fi
-          pnpm exec wrangler r2 bucket delete "$PREVIEW_BUCKET"
+          vp exec cf r2 buckets delete "$PREVIEW_BUCKET" --force
       - name: Delete preview database
         if: ${{ !cancelled() && steps.delete-preview.outcome != 'skipped' }}
         run: |
-          if pnpm exec wrangler d1 list --json | jq -e --arg name "$PREVIEW_DB" 'any(.[]; .name == $name)' > /dev/null; then
-            pnpm exec wrangler d1 delete "$PREVIEW_DB" -y
+          id="$(vp exec cf d1 list --name "$PREVIEW_DB" | jq -r --arg name "$PREVIEW_DB" '.[] | select(.name == $name) | .uuid')"
+          if [ -n "$id" ]; then
+            vp exec cf d1 delete "$id" --force
           fi
       - name: Delete preview KV namespace
         if: ${{ !cancelled() && steps.delete-preview.outcome != 'skipped' }}
         run: |
-          id="$(pnpm exec wrangler kv namespace list | jq -r --arg name "$PREVIEW_KV" '.[] | select(.title == $name) | .id')"
+          id="$(vp exec cf kv namespaces list --per-page 1000 | jq -r --arg name "$PREVIEW_KV" '.[] | select(.title == $name) | .id')"
           if [ -n "$id" ]; then
-            pnpm exec wrangler kv namespace delete --namespace-id "$id" -y
+            vp exec cf kv namespaces delete "$id" --force
           fi

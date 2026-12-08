@@ -212,11 +212,10 @@ describe("Cloudflareへのデプロイ設定", () => {
     expect(cleanupWorkflow.env.PREVIEW_NAME).toBe(
       "pr-${{ github.event.pull_request.number || inputs.pr_number }}",
     );
-    expect(deploy).toMatch(/wrangler preview\s+\\/);
-    expect(deploy).toContain('--name "$PREVIEW_NAME"');
+    expect(deploy).toContain('cf previews deploy --prebuilt --preview-name "$PREVIEW_NAME"');
     expect(deploy).not.toContain("versions upload");
     expect(cleanup).toContain(
-      'wrangler preview delete --worker-name "$CLOUDFLARE_WORKER_NAME" --name "$PREVIEW_NAME" --skip-confirmation',
+      'cf previews delete "$PREVIEW_NAME" --worker "$CLOUDFLARE_WORKER_NAME" --force',
     );
   });
 
@@ -225,21 +224,21 @@ describe("Cloudflareへのデプロイ設定", () => {
       "${{ secrets.CLOUDFLARE_WORKER_NAME }}",
     );
     const cleanup = cleanupWorkflow.jobs.cleanup.steps.map((step) => step.run ?? "").join("\n");
-    expect(cleanup).toContain('--worker-name "$CLOUDFLARE_WORKER_NAME"');
+    expect(cleanup).toContain('--worker "$CLOUDFLARE_WORKER_NAME"');
   });
 
   it.each([
-    { output: "Preview not found. [code: 10025]", status: 1, expected: 0 },
-    { output: "Authentication error [code: 10000]", status: 1, expected: 1 },
+    { output: "[10025] Preview not found.", status: 1, expected: 0 },
+    { output: "[10000] Authentication error", status: 1, expected: 1 },
     { output: "Deleted Preview pr-1", status: 0, expected: 0 },
   ])(
     "Previewの削除が「$output」で終わったとき、片付けのステップは $expected で終わる",
     ({ output, status, expected }) => {
       const deletePreview = cleanupWorkflow.jobs.cleanup.steps.find((s) =>
-        s.run?.includes("wrangler preview delete"),
+        s.run?.includes("cf previews delete"),
       );
-      const bin = mkdtempSync(join(tmpdir(), "fake-pnpm-"));
-      writeFileSync(join(bin, "pnpm"), `#!/bin/sh\necho "${output}" >&2\nexit ${status}\n`, {
+      const bin = mkdtempSync(join(tmpdir(), "fake-vp-"));
+      writeFileSync(join(bin, "vp"), `#!/bin/sh\necho "${output}" >&2\nexit ${status}\n`, {
         mode: 0o755,
       });
       const result = spawnSync("bash", ["-e", "-c", deletePreview?.run ?? "exit 99"], {
@@ -262,12 +261,12 @@ describe("Cloudflareへのデプロイ設定", () => {
 
   it("Previewの削除に失敗しても、PR用のD1・KV・R2の削除は続けて実行する", () => {
     const steps = cleanupWorkflow.jobs.cleanup.steps;
-    const deletePreview = steps.find((s) => s.run?.includes("wrangler preview delete"));
+    const deletePreview = steps.find((s) => s.run?.includes("cf previews delete"));
     const later = steps.filter(
       (s) =>
-        s.run?.includes("d1 delete") ||
-        s.run?.includes("kv namespace delete") ||
-        s.run?.includes("r2 bucket delete"),
+        s.run?.includes("cf d1 delete") ||
+        s.run?.includes("kv namespaces delete") ||
+        s.run?.includes("r2 buckets delete"),
     );
     expect(later).toHaveLength(3);
     for (const step of later) {
@@ -291,10 +290,10 @@ describe("Cloudflareへのデプロイ設定", () => {
 
   it("R2のバケットは空でないと消せないので、PR用のD1が残っているうちに名刺画像を消してからバケットを消す", () => {
     const steps = cleanupWorkflow.jobs.cleanup.steps;
-    expect(runsAfter(steps, "r2 bucket delete", "wrangler d1 delete")).toBe(true);
-    const bucketStep = steps.find((s) => s.run?.includes("r2 bucket delete"))?.run ?? "";
-    expect(bucketStep.indexOf("r2 object delete")).toBeLessThan(
-      bucketStep.indexOf("r2 bucket delete"),
+    expect(runsAfter(steps, "r2 buckets delete", "cf d1 delete")).toBe(true);
+    const bucketStep = steps.find((s) => s.run?.includes("r2 buckets delete"))?.run ?? "";
+    expect(bucketStep.indexOf("r2 objects bulk-delete")).toBeLessThan(
+      bucketStep.indexOf("r2 buckets delete"),
     );
     expect(bucketStep).toContain("FROM contact_card_images");
   });
@@ -308,10 +307,10 @@ describe("Cloudflareへのデプロイ設定", () => {
   it("void deployは設定に書いたR2バケットを作らないので、本番deployの前に同じ名前のバケットを用意する", () => {
     const job = workflowJobs("void-deploy.yml").deploy;
     const steps = job?.steps ?? [];
-    const ensure = steps.find((s) => s.run?.includes("r2 bucket create"));
+    const ensure = steps.find((s) => s.run?.includes("r2 buckets create"));
     expect(job?.env?.CLOUDFLARE_R2_BUCKET_NAME).toBe("${{ secrets.CLOUDFLARE_R2_BUCKET_NAME }}");
-    expect(ensure?.run).toContain('r2 bucket create "$CLOUDFLARE_R2_BUCKET_NAME"');
-    expect(runsAfter(steps, "r2 bucket create", "void deploy")).toBe(true);
+    expect(ensure?.run).toContain('r2 buckets create --name "$CLOUDFLARE_R2_BUCKET_NAME"');
+    expect(runsAfter(steps, "r2 buckets create", "void deploy")).toBe(true);
   });
 
   it("本番deployの直前に同じ環境変数でビルドしたlockと、deploy後のlockを比べる", () => {
@@ -332,16 +331,45 @@ describe("Cloudflareへのデプロイ設定", () => {
     expect(guard?.run).toContain("exit 1");
   });
 
-  it("PRのプレビューは、ビルドしたwrangler.jsonをPR用のリソースに向けた設定でマイグレーションとデプロイをする", () => {
+  it("PRのプレビューは、PR用のD1にマイグレーションを当て、ビルドしたWorkerをPR用のリソースに向けてからデプロイする", () => {
     const steps = previewWorkflow.jobs.deploy.steps;
-    const config = "-c dist/ssr/wrangler.preview.json";
-    expect(runsAfter(steps, "node scripts/preview-wrangler-config.ts", "d1 migrations apply")).toBe(
-      true,
-    );
-    expect(runsAfter(steps, "d1 migrations apply", "wrangler preview")).toBe(true);
-    for (const step of steps.filter((s) => s.run?.includes("wrangler preview"))) {
-      expect(step.run).toContain(config);
-    }
-    expect(steps.find((s) => s.run?.includes("d1 migrations apply"))?.run).toContain(config);
+    const migrate = 'cf d1 migrations apply "$PREVIEW_DB_ID"';
+    expect(runsAfter(steps, "vp build", "node scripts/preview-build-output.ts")).toBe(true);
+    expect(runsAfter(steps, "node scripts/preview-build-output.ts", migrate)).toBe(true);
+    expect(runsAfter(steps, migrate, "cf previews deploy")).toBe(true);
   });
+
+  it("cfはPreview用のビルドだけをPreviewに出せるので、プレビューのビルドにだけ印を付ける", () => {
+    const build = previewWorkflow.jobs.deploy.steps.find((s) => s.run === "vp build");
+    expect(build?.env?.CLOUDFLARE_PREVIEW_BUILD).toBe("true");
+    expect(readFileSync(".github/workflows/void-deploy.yml", "utf8")).not.toContain(
+      "CLOUDFLARE_PREVIEW_BUILD",
+    );
+  });
+
+  it.each([
+    { worker: {}, expected: 0 },
+    { worker: { previews_base_config: { env: {} } }, expected: 0 },
+    {
+      worker: { previews_base_config: { env: { EXTRA: { type: "kv_namespace" } } } },
+      expected: 1,
+    },
+  ])(
+    "ダッシュボードのPreview共通設定が $worker のとき、プレビューの確認は $expected で終わる",
+    ({ worker, expected }) => {
+      const check = previewWorkflow.jobs.deploy.steps.find((s) =>
+        s.run?.includes("previews_base_config"),
+      );
+      const bin = mkdtempSync(join(tmpdir(), "fake-vp-"));
+      writeFileSync(join(bin, "vp"), `#!/bin/sh\necho '${JSON.stringify(worker)}'\n`, {
+        mode: 0o755,
+      });
+      const result = spawnSync("bash", ["-e", "-c", check?.run ?? "exit 99"], {
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+        encoding: "utf8",
+      });
+      expect(result.status).toBe(expected);
+      if (expected === 1) expect(result.stdout).toContain("EXTRA");
+    },
+  );
 });
