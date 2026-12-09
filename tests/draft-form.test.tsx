@@ -76,6 +76,7 @@ const forms: {
       <EditContactPage
         id={3}
         events={[]}
+        cardImageUrl={null}
         initial={{
           name: "山田 花子",
           affiliation: "",

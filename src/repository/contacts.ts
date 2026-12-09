@@ -22,8 +22,13 @@ import {
   type SQL,
 } from "void/db";
 import { storage } from "void/storage";
-import { CARD_IMAGE_CONTENT_TYPE, cardImageUrl, newCardImageObjectKey } from "../card-image";
-import type { ContactInput, ContactSearch, NewContactInput } from "../schemas";
+import {
+  CARD_IMAGE_CONTENT_TYPE,
+  CARD_IMAGE_DELETION,
+  cardImageUrl,
+  newCardImageObjectKey,
+} from "../card-image";
+import type { ContactInput, ContactSearch, EditContactInput, NewContactInput } from "../schemas";
 import { normalizeSocialLink } from "../social";
 import { parseTags } from "../tags";
 import { chunkForInClause, chunkRowsForInsert } from "./chunk";
@@ -250,11 +255,16 @@ export async function createContact(input: NewContactInput): Promise<number> {
   return created.id;
 }
 
-export async function updateContact(id: number, input: ContactInput): Promise<boolean> {
-  const [tagIds, eventIds] = await Promise.all([
+export async function updateContact(id: number, input: EditContactInput): Promise<boolean> {
+  const [tagIds, eventIds, replacedKey] = await Promise.all([
     ensureTagIds(parseTags(input.tags)),
     existingEventIds(input.eventIds),
+    input.cardImage ? currentCardImageKey(id) : null,
   ]);
+  const newKey =
+    input.cardImage && input.cardImage !== CARD_IMAGE_DELETION
+      ? await putCardImage(input.cardImage)
+      : null;
   const [updated] = await db
     .update(contacts)
     .set({
@@ -265,15 +275,23 @@ export async function updateContact(id: number, input: ContactInput): Promise<bo
     })
     .where(eq(contacts.id, id))
     .returning({ id: contacts.id });
-  if (!updated) return false;
+  if (!updated) {
+    if (newKey) await storage.delete(newKey);
+    return false;
+  }
 
   await runBatch([
     db.delete(contactTags).where(eq(contactTags.contactId, id)),
     db.delete(contactEvents).where(eq(contactEvents.contactId, id)),
     db.delete(socialLinks).where(eq(socialLinks.contactId, id)),
     ...relationStatements(id, input, tagIds, eventIds),
+    ...(newKey ? [upsertCardImage(id, newKey)] : []),
+    ...(input.cardImage === CARD_IMAGE_DELETION
+      ? [db.delete(contactCardImages).where(eq(contactCardImages.contactId, id))]
+      : []),
   ]);
   await deleteUnusedTags();
+  if (replacedKey) await storage.delete(replacedKey);
   return true;
 }
 
@@ -313,27 +331,12 @@ async function currentCardImageKey(contactId: number): Promise<string | null> {
   return row?.objectKey ?? null;
 }
 
-export async function saveCardImage(contactId: number, image: Uint8Array): Promise<boolean> {
-  const [contact] = await db
-    .select({ id: contacts.id })
-    .from(contacts)
-    .where(eq(contacts.id, contactId));
-  if (!contact) return false;
-  const previousKey = await currentCardImageKey(contactId);
-  const objectKey = await putCardImage(image);
-  const updatedAt = sql`(datetime('now'))`;
-  await db
+function upsertCardImage(contactId: number, objectKey: string) {
+  return db
     .insert(contactCardImages)
     .values({ contactId, objectKey })
-    .onConflictDoUpdate({ target: contactCardImages.contactId, set: { objectKey, updatedAt } });
-  if (previousKey) await storage.delete(previousKey);
-  return true;
-}
-
-export async function deleteCardImage(contactId: number): Promise<void> {
-  const [deleted] = await db
-    .delete(contactCardImages)
-    .where(eq(contactCardImages.contactId, contactId))
-    .returning({ objectKey: contactCardImages.objectKey });
-  if (deleted) await storage.delete(deleted.objectKey);
+    .onConflictDoUpdate({
+      target: contactCardImages.contactId,
+      set: { objectKey, updatedAt: sql`(datetime('now'))` },
+    });
 }

@@ -25,19 +25,21 @@ export function decodeCardImage(dataUrl: string): Uint8Array | null {
   return bytes;
 }
 
+export const CARD_IMAGE_UNREADABLE_MESSAGE = "名刺の画像を読み込めませんでした";
+
 export const cardImageSchema = z
   .string()
   .max(CARD_IMAGE_DATA_URL_PREFIX.length + Math.ceil(CARD_IMAGE_MAX_BYTES / 3) * 4)
   .transform((value, ctx) => {
     const bytes = decodeCardImage(value);
     if (!bytes) {
-      ctx.addIssue({ code: "custom", message: "名刺の画像を読み込めませんでした" });
+      ctx.addIssue({ code: "custom", message: CARD_IMAGE_UNREADABLE_MESSAGE });
       return z.NEVER;
     }
     return bytes;
   });
 
-export const cardImageInputSchema = z.object({ image: cardImageSchema });
+export const CARD_IMAGE_DELETION = "delete";
 
 export function newCardImageObjectKey(uuid: string = crypto.randomUUID()): string {
   return `${CARD_IMAGE_PREFIX}/${uuid}.jpg`;

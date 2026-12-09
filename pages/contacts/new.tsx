@@ -41,6 +41,8 @@ function NewContactForm({ events }: Props) {
         image={form.data.cardImage}
         attached={attached}
         error={form.errors.cardImage}
+        submitVerb="登録"
+        detachLabel="画像を外す"
         recrop={recrop}
         detach={detach}
       />

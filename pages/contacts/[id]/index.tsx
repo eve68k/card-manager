@@ -1,20 +1,11 @@
 import { action, Link } from "@void/react";
 import { routeUrl } from "void/routes";
-import { scaleQuad } from "../../../src/card-crop";
-import { requestCardOcr } from "../../../src/card-ocr-client";
-import { cropCardPhoto, loadCardPhoto, type CardPhoto } from "../../../src/card-photo";
-import { CardImageSection } from "../../../src/components/CardImageSection";
 import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
 import { usesUnavatar } from "../../../src/avatar";
 import { SocialAvatar } from "../../../src/components/SocialAvatar";
 import { formatDateRange } from "../../../src/event-dates";
 import { displayHandle, socialLabel, socialUrl } from "../../../src/social";
 import type { Props } from "./index.server";
-
-async function locateCard(photo: CardPhoto) {
-  const { corners } = await requestCardOcr(photo.url);
-  return corners ? scaleQuad(corners, photo.size) : null;
-}
 
 export default function ContactPage({ contact }: Props) {
   const params = { id: contact.id };
@@ -36,17 +27,18 @@ export default function ContactPage({ contact }: Props) {
         )}
       </header>
 
-      <CardImageSection
-        src={contact.cardImageUrl}
-        alt={`${contact.name} の名刺`}
-        load={loadCardPhoto}
-        locate={locateCard}
-        crop={cropCardPhoto}
-        save={(image) =>
-          action("/contacts/[id]?saveCardImage", { params: actionParams, data: { image } })
-        }
-        remove={() => action("/contacts/[id]?deleteCardImage", { params: actionParams })}
-      />
+      <section className="detail-section">
+        <h2>名刺</h2>
+        {contact.cardImageUrl ? (
+          <img
+            className="card-image-photo"
+            src={contact.cardImageUrl}
+            alt={`${contact.name} の名刺`}
+          />
+        ) : (
+          <p className="card-image-empty">名刺の画像はありません。</p>
+        )}
+      </section>
 
       {contact.memo && (
         <section className="detail-section">

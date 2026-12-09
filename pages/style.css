@@ -709,7 +709,6 @@ footer.detail-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
 }
 
 .card-image-actions label.button[aria-busy="true"] {
@@ -805,6 +804,11 @@ footer.detail-actions {
   flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
+}
+
+.field > .attached-card-image,
+.field > .card-crop {
+  margin-bottom: 0;
 }
 
 .usage-indicator summary {

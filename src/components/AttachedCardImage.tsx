@@ -5,32 +5,39 @@ import { CardCropEditor, type CardFrame, type CropPhoto } from "./CardCropEditor
 
 export type AttachedPhoto<P extends CropPhoto> = { photo: P; frame: CardFrame; quad: Quad | null };
 
-export const ATTACHED_CARD_IMAGE_HINTS = {
-  reading:
-    "名刺の四隅を読み取っています。読み取れたら名刺の部分を切り抜きます。今登録すると写真全体を登録します。",
-  located: "名刺の部分を切り抜いて、名刺の画像として一緒に登録します。",
-  notFound:
-    "名刺の四隅を読み取れなかったので、写真全体を登録します。「切り抜きを直す」で範囲を指定できます。",
-  manual: "指定した範囲で切り抜いて、名刺の画像として一緒に登録します。",
-  restored: "この画像を名刺の画像として一緒に登録します。",
-} as const;
+export type SubmitVerb = "登録" | "保存";
 
-function hintOf(attached: AttachedPhoto<CropPhoto> | null): string {
-  if (!attached) return ATTACHED_CARD_IMAGE_HINTS.restored;
-  if (attached.quad) return ATTACHED_CARD_IMAGE_HINTS.manual;
-  return ATTACHED_CARD_IMAGE_HINTS[attached.frame.status];
+export function attachedCardImageHints(verb: SubmitVerb) {
+  return {
+    reading: `名刺の四隅を読み取っています。読み取れたら名刺の部分を切り抜きます。今${verb}すると写真全体を${verb}します。`,
+    located: `名刺の部分を切り抜いて、名刺の画像として一緒に${verb}します。`,
+    notFound: `名刺の四隅を読み取れなかったので、写真全体を${verb}します。「切り抜きを直す」で範囲を指定できます。`,
+    manual: `指定した範囲で切り抜いて、名刺の画像として一緒に${verb}します。`,
+    restored: `この画像を名刺の画像として一緒に${verb}します。`,
+  };
+}
+
+function hintOf(attached: AttachedPhoto<CropPhoto> | null, verb: SubmitVerb): string {
+  const hints = attachedCardImageHints(verb);
+  if (!attached) return hints.restored;
+  if (attached.quad) return hints.manual;
+  return hints[attached.frame.status];
 }
 
 export function AttachedCardImage<P extends CropPhoto>({
   image,
   attached,
   error,
+  submitVerb,
+  detachLabel,
   recrop,
   detach,
 }: {
   image: string;
   attached: AttachedPhoto<P> | null;
   error: string | undefined;
+  submitVerb: SubmitVerb;
+  detachLabel: string;
   recrop: (quad: Quad) => void;
   detach: () => void;
 }) {
@@ -55,10 +62,10 @@ export function AttachedCardImage<P extends CropPhoto>({
 
   return (
     <div className="attached-card-image">
-      <img src={image} alt="登録する名刺" />
+      <img src={image} alt={`${submitVerb}する名刺`} />
       <div className="attached-card-image-body">
         <p className="hint" role="status">
-          {hintOf(attached)}
+          {hintOf(attached, submitVerb)}
         </p>
         <div className="attached-card-image-actions">
           {attached && (
@@ -67,7 +74,7 @@ export function AttachedCardImage<P extends CropPhoto>({
             </button>
           )}
           <button type="button" className="button small" onClick={detach}>
-            画像を外す
+            {detachLabel}
           </button>
         </div>
         {error && (
