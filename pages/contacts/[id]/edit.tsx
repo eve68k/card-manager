@@ -1,32 +1,64 @@
 import { Link } from "@void/react";
 import { routeUrl } from "void/routes";
+import { CARD_IMAGE_DELETION } from "../../../src/card-image";
+import { requestCardOcr } from "../../../src/card-ocr-client";
+import { cropCardPhoto, loadCardPhoto } from "../../../src/card-photo";
+import { useAttachedCardPhoto } from "../../../src/components/AttachedCardImage";
+import { CardImageField } from "../../../src/components/CardImageField";
 import { ContactFields, type ContactFormData } from "../../../src/components/ContactFields";
 import { PendingButton } from "../../../src/components/PendingButton";
 import { DraftFormView, FormErrorBoundary, useDraftForm } from "../../../src/draft-form";
 import { supportedSocialLinks } from "../../../src/social";
 import type { Props } from "./edit.server";
 
-function EditContactForm({ id, events, initial }: Props) {
-  const initialData: ContactFormData = {
+type EditContactFormData = ContactFormData & { cardImage: string };
+
+async function locateCard(image: string) {
+  return (await requestCardOcr(image)).corners;
+}
+
+function EditContactForm({ id, events, cardImageUrl, initial }: Props) {
+  const initialData: EditContactFormData = {
     ...initial,
     socialLinks: supportedSocialLinks(initial.socialLinks),
+    cardImage: "",
   };
   const draft = useDraftForm("/contacts/[id]/edit", initialData, { params: { id: String(id) } });
   const { form } = draft;
+  const { attached, prepare, recrop, detach } = useAttachedCardPhoto({
+    load: loadCardPhoto,
+    crop: cropCardPhoto,
+    setImage: (image) => form.setData("cardImage", image),
+  });
 
   return (
     <DraftFormView draft={draft} className="form">
+      <CardImageField
+        src={cardImageUrl}
+        alt={`${initial.name} の名刺`}
+        image={form.data.cardImage}
+        attached={attached}
+        error={form.errors.cardImage}
+        prepare={prepare}
+        locate={locateCard}
+        recrop={recrop}
+        detach={detach}
+        requestDeletion={() => form.setData("cardImage", CARD_IMAGE_DELETION)}
+      />
       <ContactFields
         data={form.data}
         errors={form.errors}
-        setField={(key, value) => form.setData(key, value)}
+        setField={(key, value) => form.setData(key, value as EditContactFormData[typeof key])}
         events={events}
       />
       <div className="form-actions">
         <Link
           href={routeUrl("/contacts/[id]", { params: { id } })}
           className="button"
-          onClick={draft.discard}
+          onClick={() => {
+            detach();
+            draft.discard();
+          }}
         >
           キャンセル
         </Link>

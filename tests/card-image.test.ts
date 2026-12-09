@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  CARD_IMAGE_DELETION,
   CARD_IMAGE_MAX_BYTES,
-  cardImageInputSchema,
   cardImageObjectKey,
   cardImageUrl,
   decodeCardImage,
   newCardImageObjectKey,
 } from "../src/card-image";
-import { newContactInputSchema } from "../src/schemas";
+import { editContactInputSchema, newContactInputSchema } from "../src/schemas";
 
 function jpegDataUrl(bytes: number[]) {
   return `data:image/jpeg;base64,${btoa(String.fromCharCode(...bytes))}`;
@@ -36,23 +36,26 @@ describe("decodeCardImage", () => {
   });
 });
 
-describe("cardImageInputSchema", () => {
+const contact = {
+  name: "山田 花子",
+  affiliation: "",
+  memo: "",
+  tags: "",
+  eventIds: [],
+  socialLinks: [],
+};
+
+describe.each([
+  ["newContactInputSchema", newContactInputSchema],
+  ["editContactInputSchema", editContactInputSchema],
+])("%s の名刺画像", (_name, schema) => {
   it("読み込めない画像には、利用者に見せる理由を返す", () => {
-    const result = cardImageInputSchema.safeParse({ image: "data:image/jpeg;base64,AAAA" });
+    const result = schema.safeParse({ ...contact, cardImage: "data:image/jpeg;base64,AAAA" });
     expect(result.error?.issues[0]?.message).toBe("名刺の画像を読み込めませんでした");
   });
 });
 
 describe("newContactInputSchema", () => {
-  const contact = {
-    name: "山田 花子",
-    affiliation: "",
-    memo: "",
-    tags: "",
-    eventIds: [],
-    socialLinks: [],
-  };
-
   it("名刺画像が空なら、画像なしで登録する", () => {
     expect(newContactInputSchema.parse({ ...contact, cardImage: "" }).cardImage).toBeNull();
   });
@@ -61,6 +64,23 @@ describe("newContactInputSchema", () => {
     expect(newContactInputSchema.parse({ ...contact, cardImage: jpeg }).cardImage).toBeInstanceOf(
       Uint8Array,
     );
+  });
+});
+
+describe("editContactInputSchema", () => {
+  const cardImage = (value: string) =>
+    editContactInputSchema.parse({ ...contact, cardImage: value }).cardImage;
+
+  it("名刺画像が空なら、登録済みの画像を変えない", () => {
+    expect(cardImage("")).toBeNull();
+  });
+
+  it("新しい名刺画像があれば、バイト列にして受け取る", () => {
+    expect(cardImage(jpeg)).toBeInstanceOf(Uint8Array);
+  });
+
+  it("画像の削除は、画像を変えない指定と区別して受け取る", () => {
+    expect(cardImage(CARD_IMAGE_DELETION)).toBe(CARD_IMAGE_DELETION);
   });
 });
 

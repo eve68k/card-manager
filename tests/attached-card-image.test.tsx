@@ -4,8 +4,8 @@ import { act, click, render } from "./dom";
 import type { Quad } from "../src/card-crop";
 import type { PreparedCard } from "../src/card-ocr-client";
 import {
-  ATTACHED_CARD_IMAGE_HINTS,
   AttachedCardImage,
+  attachedCardImageHints,
   useAttachedCardPhoto,
 } from "../src/components/AttachedCardImage";
 import type { CropPhoto } from "../src/components/CardCropEditor";
@@ -18,6 +18,8 @@ const normalized: Quad = [
   { x: 0.1, y: 0.9 },
 ];
 const file = new File(["x"], "card.jpg", { type: "image/jpeg" });
+
+const hints = attachedCardImageHints("登録");
 
 const mounted: { unmount: () => unknown }[] = [];
 afterEach(async () => {
@@ -43,6 +45,8 @@ function Harness({
         image={image}
         attached={attached}
         error={undefined}
+        submitVerb="登録"
+        detachLabel="画像を外す"
         recrop={recrop}
         detach={detach}
       />
@@ -64,21 +68,21 @@ describe("新規登録で添付する名刺画像", () => {
     const { container, prepared, image } = await mount();
     expect(prepared.image).toBe(photo.url);
     expect(image()).toBe(photo.url);
-    expect(container.textContent).toContain(ATTACHED_CARD_IMAGE_HINTS.reading);
+    expect(container.textContent).toContain(hints.reading);
   });
 
   it("四隅が届いたら、写真の大きさに直した四隅で切り抜いて差し替える", async () => {
     const { container, prepared, image } = await mount();
     await act(async () => prepared.located(normalized));
     expect(image()).toBe("cropped:40,30 360,30 360,270 40,270");
-    expect(container.textContent).toContain(ATTACHED_CARD_IMAGE_HINTS.located);
+    expect(container.textContent).toContain(hints.located);
   });
 
   it("四隅を読み取れなければ、写真全体のまま直し方を伝える", async () => {
     const { container, prepared, image } = await mount();
     await act(async () => prepared.located(null));
     expect(image()).toBe(photo.url);
-    expect(container.textContent).toContain(ATTACHED_CARD_IMAGE_HINTS.notFound);
+    expect(container.textContent).toContain(hints.notFound);
   });
 
   it("読み取りを待つ間に手で切り抜いていたら、届いた四隅で上書きしない", async () => {
@@ -112,12 +116,14 @@ describe("新規登録で添付する名刺画像", () => {
         image={photo.url}
         attached={null}
         error={undefined}
+        submitVerb="登録"
+        detachLabel="画像を外す"
         recrop={vi.fn()}
         detach={vi.fn()}
       />,
     );
     mounted.push(view);
-    expect(view.container.textContent).toContain(ATTACHED_CARD_IMAGE_HINTS.restored);
+    expect(view.container.textContent).toContain(hints.restored);
     expect(view.container.textContent).not.toContain("切り抜きを直す");
   });
 });

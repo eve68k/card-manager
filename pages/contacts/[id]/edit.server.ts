@@ -1,8 +1,11 @@
 import { HTTPException } from "hono/http-exception";
 import { defineHandler, defineHead, type InferProps } from "void";
 import { type PageParams, routeUrl } from "void/routes";
+import { CARD_IMAGE_DELETION } from "../../../src/card-image";
 import { getContact, listEvents, updateContact } from "../../../src/repository";
-import { contactInputSchema, idParamSchema } from "../../../src/schemas";
+import { R2_UPLOADS_BLOCKED_MESSAGE } from "../../../src/r2-usage";
+import { r2UploadsBlocked } from "../../../src/r2-usage-store";
+import { editContactInputSchema, idParamSchema } from "../../../src/schemas";
 import { formatTags } from "../../../src/tags";
 
 export type Props = InferProps<typeof loader>;
@@ -20,6 +23,7 @@ export const loader = defineHandler(async (c) => {
   return {
     id,
     events,
+    cardImageUrl: contact.cardImageUrl,
     initial: {
       name: contact.name,
       affiliation: contact.affiliation,
@@ -32,9 +36,14 @@ export const loader = defineHandler(async (c) => {
 });
 
 export const action = defineHandler.withValidator({
-  body: contactInputSchema,
+  body: editContactInputSchema,
 })(async (c, { body }) => {
   const id = contactId(c.req.param() as PageParams<"/contacts/[id]/edit">);
+  const uploads = body.cardImage !== null && body.cardImage !== CARD_IMAGE_DELETION;
+  if (uploads && (await r2UploadsBlocked()))
+    throw new HTTPException(429, {
+      message: `${R2_UPLOADS_BLOCKED_MESSAGE}。新しい画像を取り消すと、ほかの変更は保存できます。`,
+    });
   if (!(await updateContact(id, body))) throw new HTTPException(404);
   return c.redirect(routeUrl("/contacts/[id]", { params: { id } }));
 });
