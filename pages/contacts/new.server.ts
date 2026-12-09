@@ -1,5 +1,6 @@
 import { defineHandler, defineHead, type InferProps } from "void";
 import { routeUrl } from "void/routes";
+import { refuseCardImageUploadWhenBlocked } from "../../src/r2-usage-store";
 import { createContact, listEvents } from "../../src/repository";
 import { newContactInputSchema } from "../../src/schemas";
 
@@ -12,6 +13,7 @@ export const loader = defineHandler(async () => {
 export const action = defineHandler.withValidator({
   body: newContactInputSchema,
 })(async (c, { body }) => {
+  await refuseCardImageUploadWhenBlocked(body.cardImage, "画像を外すと、登録できます。");
   const id = await createContact(body);
   return c.redirect(routeUrl("/contacts/[id]", { params: { id } }));
 });
