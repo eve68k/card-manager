@@ -32,7 +32,7 @@ describe("手元とCIで同じコマンドとバージョンを使う", () => {
   it("vp・Node・pnpm・cfは、範囲ではなく1つのバージョンに固定する", () => {
     const { devDependencies, packageManager } = JSON.parse(readFileSync("package.json", "utf8"));
     expect(devDependencies["vite-plus"]).toMatch(/^\d+\.\d+\.\d+$/u);
-    expect(devDependencies.cf).toMatch(/^\d+\.\d+\.\d+(?:-rc\.\d+)?$/u);
+    expect(devDependencies.cf).toMatch(/^\d+\.\d+\.\d+$/u);
     expect(packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/u);
     expect(readFileSync(".node-version", "utf8").trim()).toMatch(/^\d+\.\d+\.\d+$/u);
   });
