@@ -6,6 +6,7 @@ on:
       - "**/*.md"
       - ".claude/**"
       - ".github/pull_request_template.md"
+      - ".github/renovate.json"
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/workflows/pull-request-title.yml"
       - ".github/workflows/refresh-service-token.yml"
