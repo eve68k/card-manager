@@ -74,3 +74,23 @@ test("詳細から編集して保存すると、詳細・一覧・再読み込�
     "Example株式会社 プラットフォーム",
   );
 });
+
+test("詳細で確認を通して削除すると、一覧から消え、詳細のURLは見つからない扱いになる", async ({
+  page,
+}) => {
+  await open(page, "/contacts/new");
+  await page.getByLabel("名前").fill("削除 予定子");
+  await page.getByRole("button", { name: "登録する" }).click();
+  await expect(page.getByRole("heading", { name: "削除 予定子" })).toBeVisible();
+  const detailUrl = new URL(page.url()).pathname;
+
+  await page.getByRole("button", { name: "削除" }).click();
+  await page.getByRole("button", { name: "本当に削除する" }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link", { name: /山田 花子/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /削除 予定子/ })).toBeHidden();
+
+  await open(page, detailUrl);
+  await expect(page.getByRole("heading", { name: "見つかりません" })).toBeVisible();
+});

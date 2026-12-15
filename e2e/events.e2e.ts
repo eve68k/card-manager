@@ -46,3 +46,34 @@ test("イベントの詳細で編集して保存すると、詳細・再読み�
   await expect(page.getByRole("link", { name: /Rust Meetup #43/ })).toContainText("渋谷ストリーム");
   await expect(page.getByRole("link", { name: /Rust Meetup #42/ })).toBeHidden();
 });
+
+test("イベントを詳細で削除すると一覧から消え、紐づけていた人物は消えずに残る", async ({ page }) => {
+  await open(page, "/events");
+  await page.getByRole("button", { name: "＋ 追加" }).click();
+  await page.getByLabel("イベント名").fill("E2E 削除するイベント");
+  await page.getByRole("button", { name: "作成する" }).click();
+  await expect(page.getByRole("link", { name: /E2E 削除するイベント/ })).toBeVisible();
+
+  await open(page, "/contacts/new");
+  await page.getByLabel("名前").fill("高橋 残る");
+  await page.getByRole("checkbox", { name: /E2E 削除するイベント/ }).check();
+  await page.getByRole("button", { name: "登録する" }).click();
+  await expect(page.getByRole("heading", { name: "高橋 残る" })).toBeVisible();
+  const contactUrl = new URL(page.url()).pathname;
+
+  await page.getByRole("link", { name: "イベント", exact: true }).click();
+  await page.getByRole("link", { name: /E2E 削除するイベント/ }).click();
+  await expect(page.getByRole("heading", { name: "E2E 削除するイベント" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /高橋 残る/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "削除" }).click();
+  await page.getByRole("button", { name: "本当に削除する" }).click();
+
+  await expect(page).toHaveURL(/\/events$/);
+  await expect(page.getByRole("link", { name: /Rust Meetup/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /E2E 削除するイベント/ })).toBeHidden();
+
+  await open(page, contactUrl);
+  await expect(page.getByRole("heading", { name: "高橋 残る" })).toBeVisible();
+  await expect(page.getByText("E2E 削除するイベント")).toBeHidden();
+});
