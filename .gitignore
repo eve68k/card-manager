@@ -14,3 +14,4 @@ dist
 .claude/skills/migrate-vite-cloudflare-to-void
 .claude/settings.local.json
 .screenshots
+.e2e-results

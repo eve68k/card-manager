@@ -34,11 +34,14 @@ vp dev
 
 名刺の文字の読み取りは、手元でも Cloudflare の Workers AI を呼び出す。使うときだけ `vp exec void cloudflare login` でログインする。ログインしたアカウントの利用枠を消費する。
 
-| コマンド                   | 内容                                            |
-| -------------------------- | ----------------------------------------------- |
-| `vp run verify`            | lint・型・テスト・マイグレーションを検査する    |
-| `vp build`                 | ビルドする                                      |
-| `vp exec void db generate` | `db/schema.ts` の変更からマイグレーションを作る |
+| コマンド                   | 内容                                             |
+| -------------------------- | ------------------------------------------------ |
+| `vp run verify`            | lint・型・テスト・マイグレーションを検査する     |
+| `vp run e2e`               | 人物とイベントの登録・検索・編集をブラウザで試す |
+| `vp build`                 | ビルドする                                       |
+| `vp exec void db generate` | `db/schema.ts` の変更からマイグレーションを作る  |
+
+`vp run e2e` は `db/seed.ts` のデータを入れた dev サーバーを一時ディレクトリで起動するので、手元のデータベースは書き換えない。初回は `vp exec playwright install chromium` でブラウザを入れる。
 
 `void.config.ts` を変えたら `vp build` を実行し、更新された `void.lock.json` も一緒にコミットする。CI が両者の食い違いを検査する。
 
