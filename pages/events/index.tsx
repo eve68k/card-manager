@@ -1,5 +1,6 @@
 import { Link } from "@void/react";
 import { routeUrl } from "void/routes";
+import { Dialog } from "../../src/components/Dialog";
 import { EventFields, emptyEventForm } from "../../src/components/EventFields";
 import { PendingButton } from "../../src/components/PendingButton";
 import {
@@ -22,7 +23,7 @@ function NewEventForm({ onClose }: { onClose: () => void }) {
   const { form } = draft;
 
   return (
-    <DraftFormView draft={draft} className="form panel">
+    <DraftFormView draft={draft} className="form">
       <EventFields
         idPrefix="new-event"
         data={form.data}
@@ -53,20 +54,7 @@ export default function EventsPage({ events }: Props) {
 
   return (
     <>
-      <div className="page-heading">
-        <h1>イベント</h1>
-        {!creating && (
-          <button type="button" className="button primary small" onClick={() => setCreating(true)}>
-            ＋ 追加
-          </button>
-        )}
-      </div>
-
-      {creating && (
-        <FormErrorBoundary>
-          <NewEventForm onClose={() => setCreating(false)} />
-        </FormErrorBoundary>
-      )}
+      <h1>イベント</h1>
 
       {events.length === 0 ? (
         <p className="empty">まだイベントはありません。</p>
@@ -88,6 +76,23 @@ export default function EventsPage({ events }: Props) {
             </li>
           ))}
         </ul>
+      )}
+
+      <button
+        type="button"
+        className="fab"
+        aria-label="イベントを追加"
+        onClick={() => setCreating(true)}
+      >
+        ＋
+      </button>
+
+      {creating && (
+        <Dialog title="イベントを追加" onClose={() => setCreating(false)}>
+          <FormErrorBoundary>
+            <NewEventForm onClose={() => setCreating(false)} />
+          </FormErrorBoundary>
+        </Dialog>
       )}
     </>
   );
