@@ -22,7 +22,8 @@
     {
       "matchUpdateTypes": ["minor", "pin", "digest"],
       "groupName": "minor の依存",
-      "groupSlug": "deps"
+      "groupSlug": "deps",
+      "automerge": true
     },
     {
       "matchUpdateTypes": ["patch"],
