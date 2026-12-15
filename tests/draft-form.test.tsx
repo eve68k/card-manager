@@ -56,7 +56,7 @@ const forms: {
   {
     title: "イベントの作成",
     page: () => <EventsPage events={[]} />,
-    open: "＋ 追加",
+    open: "＋",
     submit: "作成する",
   },
   {

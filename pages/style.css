@@ -163,6 +163,16 @@ textarea {
   resize: vertical;
 }
 
+input[type="date"] {
+  display: block;
+  min-width: 0;
+  appearance: none;
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: start;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -247,9 +257,38 @@ textarea {
   font-size: 1.6rem;
   color: var(--accent-text);
   background: var(--accent);
+  font-family: inherit;
+  border: none;
   border-radius: 50%;
   text-decoration: none;
   box-shadow: 0 6px 16px rgb(0 0 0 / 25%);
+  cursor: pointer;
+}
+
+html:has(.dialog[open]) {
+  overflow: hidden;
+}
+
+.dialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 16px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 30%);
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.dialog-title {
+  margin-bottom: 16px;
+  font-size: 1.1rem;
+  color: var(--text);
 }
 
 .search {
@@ -477,7 +516,7 @@ footer.detail-actions {
 
 .field-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
   gap: 16px;
 }
 
