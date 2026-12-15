@@ -7,6 +7,8 @@
   "internalChecksFilter": "strict",
   "prConcurrentLimit": 5,
   "rebaseWhen": "conflicted",
+  "separateMinorPatch": true,
+  "platformAutomerge": false,
   "commitMessageAction": "",
   "commitMessageExtra": "({{#if isPinDigest}}{{{newDigestShort}}}{{else}}{{#if isMajor}}{{prettyNewMajor}}{{else}}{{#if isSingleVersion}}{{prettyNewVersion}}{{else}}{{#if newValue}}{{{newValue}}}{{else}}{{{newDigestShort}}}{{/if}}{{/if}}{{/if}}{{/if}})",
   "group": {
@@ -18,8 +20,15 @@
       "commitMessageTopic": "{{{depName}}} を更新する"
     },
     {
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
-      "groupName": "minor と patch の依存"
+      "matchUpdateTypes": ["minor", "pin", "digest"],
+      "groupName": "minor の依存",
+      "groupSlug": "deps"
+    },
+    {
+      "matchUpdateTypes": ["patch"],
+      "groupName": "patch の依存",
+      "groupSlug": "deps",
+      "automerge": true
     },
     {
       "matchManagers": ["github-actions"],
