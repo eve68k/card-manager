@@ -37,8 +37,11 @@ vp dev
 | コマンド                   | 内容                                            |
 | -------------------------- | ----------------------------------------------- |
 | `vp run verify`            | lint・型・テスト・マイグレーションを検査する    |
+| `vp run e2e`               | 登録・一覧と検索・編集をブラウザで通しで試す    |
 | `vp build`                 | ビルドする                                      |
 | `vp exec void db generate` | `db/schema.ts` の変更からマイグレーションを作る |
+
+`vp run e2e` は `db/seed.ts` のデータを入れた dev サーバーを一時ディレクトリで起動するので、手元のデータベースは書き換えない。初回は `vp exec playwright install chromium` でブラウザを入れる。
 
 `void.config.ts` を変えたら `vp build` を実行し、更新された `void.lock.json` も一緒にコミットする。CI が両者の食い違いを検査する。
 

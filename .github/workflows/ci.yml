@@ -18,6 +18,28 @@ jobs:
       - run: vp install --frozen-lockfile
       - name: Verify
         run: vp run verify
+      - name: Read the Playwright version that pins the browser build
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium for Playwright
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: vp exec playwright install --with-deps --only-shell chromium
+      - name: E2E smoke tests
+        run: vp run e2e
+      - name: Upload E2E traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: .e2e-results
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Build
         run: vp build
       - name: Fail when void.lock.json is out of date with void.config.ts

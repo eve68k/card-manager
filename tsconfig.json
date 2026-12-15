@@ -21,6 +21,8 @@
     "queues",
     "db",
     "tests",
+    "e2e",
+    "playwright.config.ts",
     "lint",
     "scripts",
     "vite.config.ts",

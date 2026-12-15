@@ -9,7 +9,8 @@
     "postinstall": "void prepare",
     "verify": "node scripts/verify.ts",
     "screenshot": "node scripts/screenshot.ts",
-    "screenshot:post": "node scripts/post-screenshots.ts"
+    "screenshot:post": "node scripts/post-screenshots.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "hono": "^4.11.9",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^24.19.4",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
