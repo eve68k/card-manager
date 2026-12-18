@@ -1,5 +1,5 @@
 import { defineHandler } from "void";
-import { AVATAR_CACHE_CONTROL, getAvatar } from "../../../src/avatar";
+import { AVATAR_CACHE_CONTROL, getAvatar } from "#features/contacts/server";
 
 export const GET = defineHandler(async (c) => {
   const service = c.req.param("service") ?? "";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { formatTags, parseTags } from "../src/tags";
+import { formatTags, parseTags } from "./tags";
 
 describe("parseTags", () => {
   it("半角カンマ・読点・空白で区切る", () => {

@@ -1,10 +1,14 @@
 import { action, Link } from "@void/react";
 import { routeUrl } from "void/routes";
 import { ConfirmDeleteButton } from "#shared/ui/ConfirmDeleteButton/ConfirmDeleteButton.tsx";
-import { usesUnavatar } from "../../../src/avatar";
-import { SocialAvatar } from "../../../src/components/SocialAvatar";
 import { formatDateRange } from "#features/events";
-import { displayHandle, socialLabel, socialUrl } from "../../../src/social";
+import {
+  displayHandle,
+  SocialAvatar,
+  socialLabel,
+  socialUrl,
+  usesUnavatar,
+} from "#features/contacts";
 import type { Props } from "./index.server";
 
 export default function ContactPage({ contact }: Props) {

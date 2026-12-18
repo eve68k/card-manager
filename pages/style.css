@@ -223,18 +223,6 @@ input[type="date"]::-webkit-date-and-time-value {
   cursor: default;
 }
 
-.icon-button {
-  flex: none;
-  width: var(--tap);
-  height: var(--tap);
-  font-size: 1.2rem;
-  color: var(--text-sub);
-  background: transparent;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
 .link-button {
   margin-left: 8px;
   padding: 0;
@@ -376,10 +364,6 @@ button.chip {
   color: var(--text-sub);
 }
 
-.card .chips {
-  margin-top: 4px;
-}
-
 .empty {
   padding: 32px 0;
   text-align: center;
@@ -436,14 +420,6 @@ button.chip {
   min-width: 5.5em;
   font-size: 0.85rem;
   color: var(--text-sub);
-}
-
-.social-avatar {
-  margin-right: 6px;
-  vertical-align: middle;
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--border);
 }
 
 .attribution {
@@ -524,56 +500,6 @@ footer.detail-actions {
   margin: 0;
   font-size: 0.8rem;
   color: var(--text-sub);
-}
-
-.check-list {
-  display: grid;
-  max-height: 240px;
-  overflow-y: auto;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.field .check-item {
-  padding: 4px 12px;
-}
-
-.check-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--tap);
-  padding: 4px 12px;
-  font-weight: 400 !important;
-  border-bottom: 1px solid var(--border);
-  cursor: pointer;
-}
-
-.check-item:last-child {
-  border-bottom: none;
-}
-
-.check-item input {
-  flex: none;
-  width: 20px;
-  min-height: 20px;
-  height: 20px;
-  margin: 0;
-}
-
-.check-item span {
-  flex: 1;
-}
-
-.link-row {
-  display: flex;
-  gap: 6px;
-}
-
-.link-row select {
-  flex: none;
-  width: 7.5em;
 }
 
 .form-actions {
@@ -671,27 +597,6 @@ footer.detail-actions {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.card-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.card-heading .card-title {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.no-card-image {
-  flex: none;
-  padding: 1px 8px;
-  font-size: 0.75rem;
-  color: var(--text-sub);
-  border: 1px dashed var(--border);
-  border-radius: 999px;
 }
 
 .card-image-photo {

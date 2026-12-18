@@ -1,0 +1,61 @@
+.icon-button {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  font-size: 1.2rem;
+  color: var(--text-sub);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.check-list {
+  display: grid;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.field .check-item {
+  padding: 4px 12px;
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 4px 12px;
+  font-weight: 400 !important;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.check-item:last-child {
+  border-bottom: none;
+}
+
+.check-item input {
+  flex: none;
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.check-item span {
+  flex: 1;
+}
+
+.link-row {
+  display: flex;
+  gap: 6px;
+}
+
+.link-row select {
+  flex: none;
+  width: 7.5em;
+}

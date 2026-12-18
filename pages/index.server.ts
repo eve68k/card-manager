@@ -1,7 +1,6 @@
 import { defineHandler, defineHead, type InferProps } from "void";
 import { getEvent } from "#features/events/server";
-import { listContacts, listTags } from "../src/repository";
-import { contactSearchSchema } from "../src/schemas";
+import { contactSearchSchema, listContacts, listTags } from "#features/contacts/server";
 
 export type Props = InferProps<typeof loader>;
 

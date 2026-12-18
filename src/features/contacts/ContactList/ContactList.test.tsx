@@ -8,7 +8,7 @@ vi.mock("@void/react", () => ({
 }));
 vi.mock("void/routes", () => ({ routeUrl: () => "/contacts/1" }));
 
-const { ContactList } = await import("../src/components/ContactList");
+const { ContactList } = await import("./ContactList");
 
 const contact = { id: 1, name: "山田 花子", affiliation: "", tags: [], events: [] };
 

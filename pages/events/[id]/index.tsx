@@ -1,6 +1,6 @@
 import { action } from "@void/react";
 import { ConfirmDeleteButton } from "#shared/ui/ConfirmDeleteButton/ConfirmDeleteButton.tsx";
-import { ContactList } from "../../../src/components/ContactList";
+import { ContactList } from "#features/contacts";
 import { EventFields, formatDateRange } from "#features/events";
 import type { Props } from "./index.server";
 import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";

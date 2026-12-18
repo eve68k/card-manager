@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@void/react";
 import { useState } from "react";
-import { ContactList } from "../src/components/ContactList";
+import { ContactList } from "#features/contacts";
 import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
 import { usePendingTask } from "#shared/forms/pending.ts";
 import type { Props } from "./index.server";

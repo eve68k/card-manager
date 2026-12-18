@@ -1,3 +1,4 @@
+import "./SocialAvatar.css";
 import { useState } from "react";
 import { routeUrl } from "void/routes";
 import { isServerFetchedAvatarService, unavatarUrl } from "../avatar";

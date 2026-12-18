@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { unavatarUrl } from "../src/avatar";
+import { unavatarUrl } from "./avatar";
 import {
   displayHandle,
   normalizeHandle,
@@ -7,7 +7,7 @@ import {
   socialLabel,
   socialUrl,
   supportedSocialLinks,
-} from "../src/social";
+} from "./social";
 
 describe("normalizeHandle", () => {
   it("先頭の@を取り除く", () => {
