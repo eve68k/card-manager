@@ -6,6 +6,7 @@ import { usePendingTask } from "#shared/forms/pending.ts";
 import { AttachedCardImage, type AttachedPhoto } from "../AttachedCardImage/AttachedCardImage";
 import type { CropPhoto } from "../CardCropEditor/CardCropEditor";
 import { Spinner } from "#shared/ui/PendingButton/PendingButton.tsx";
+import "./CardImageField.css";
 
 export const CARD_IMAGE_FIELD_MESSAGES = {
   empty: "名刺の画像はまだありません。",

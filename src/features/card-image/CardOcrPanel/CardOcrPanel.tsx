@@ -5,6 +5,7 @@ import {
   cardOcrFailureKind,
   type CardOcrFailureKind,
 } from "../card-ocr-failure";
+import "./CardOcrPanel.css";
 
 export type ReadCard = (file: File) => Promise<CardFields>;
 
