@@ -1,3 +1,4 @@
+import "./ConfirmDeleteButton.css";
 import { useState } from "react";
 import { usePendingTask } from "../../forms/pending";
 import { PendingButton } from "../PendingButton/PendingButton";

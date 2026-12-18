@@ -1,3 +1,4 @@
+import "./draft-form.css";
 import { Form, isVoidActionError, useForm, type VoidActionError } from "@void/react";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ActionUrl } from "void/routes";

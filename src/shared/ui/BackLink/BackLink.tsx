@@ -1,3 +1,4 @@
+import "./BackLink.css";
 import { Link } from "@void/react";
 import type { RouteUrl } from "void/routes";
 import { cameFrom } from "../../navigation";

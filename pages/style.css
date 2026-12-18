@@ -253,32 +253,6 @@ input[type="date"]::-webkit-date-and-time-value {
   cursor: pointer;
 }
 
-html:has(.dialog[open]) {
-  overflow: hidden;
-}
-
-.dialog {
-  width: min(480px, calc(100% - 32px));
-  max-height: calc(100dvh - 32px);
-  padding: 16px;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 30%);
-  overscroll-behavior: contain;
-}
-
-.dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
-}
-
-.dialog-title {
-  margin-bottom: 16px;
-  font-size: 1.1rem;
-  color: var(--text);
-}
-
 .search {
   display: flex;
   gap: 8px;
@@ -439,11 +413,6 @@ footer.detail-actions {
   margin-top: 0;
 }
 
-.confirm-row {
-  display: flex;
-  gap: 8px;
-}
-
 .form {
   display: grid;
   gap: 16px;
@@ -524,31 +493,6 @@ footer.detail-actions {
   cursor: progress;
 }
 
-.page-loading {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 4px;
-  padding-top: 64px;
-  color: var(--text-sub);
-  background: var(--bg);
-  animation: appear 0.15s 0.15s both;
-}
-
-.page-loading .spinner {
-  width: 1.25em;
-  height: 1.25em;
-}
-
-@keyframes appear {
-  from {
-    opacity: 0;
-  }
-}
-
 [data-void-form-error],
 .form-notice {
   display: grid;
@@ -566,10 +510,6 @@ footer.detail-actions {
   background: transparent;
   border: 1px solid var(--danger);
   color: var(--danger);
-}
-
-.form-notice.error {
-  margin-bottom: 16px;
 }
 
 [data-void-form-error] p,
@@ -599,27 +539,4 @@ footer.detail-actions {
 .card-image-empty {
   margin: 0;
   color: var(--text-sub);
-}
-
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-height: var(--tap);
-  margin-right: auto;
-  margin-left: -8px;
-  padding: 0 8px;
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.back-link-icon {
-  display: block;
-  flex: none;
-}
-
-.back-link-label {
-  line-height: 20px;
 }
