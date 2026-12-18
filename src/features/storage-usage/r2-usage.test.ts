@@ -9,7 +9,7 @@ import {
   usageLevel,
   type R2Usage,
   type R2UsageSnapshot,
-} from "../src/r2-usage";
+} from "./r2-usage";
 
 const thresholds = DEFAULT_R2_USAGE_THRESHOLDS;
 const empty: R2Usage = { storageBytes: 0, classAOperations: 0, classBOperations: 0 };

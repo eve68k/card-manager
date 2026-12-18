@@ -2,7 +2,7 @@ import { HTTPException } from "hono/http-exception";
 import { defineHandler, defineHead, type InferProps } from "void";
 import { type PageParams, routeUrl } from "void/routes";
 import { getContact, listEvents, updateContact } from "../../../src/repository";
-import { refuseCardImageUploadWhenBlocked } from "../../../src/r2-usage-store";
+import { refuseCardImageUploadWhenBlocked } from "#features/storage-usage/server";
 import { editContactInputSchema } from "../../../src/schemas";
 import { idParamSchema } from "#shared/schemas.ts";
 import { formatTags } from "../../../src/tags";

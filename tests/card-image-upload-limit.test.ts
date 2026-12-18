@@ -1,6 +1,10 @@
 import { Hono, type Context } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { R2_FREE_TIER, R2_UPLOADS_BLOCKED_MESSAGE, type R2UsageSnapshot } from "../src/r2-usage";
+import {
+  R2_FREE_TIER,
+  R2_UPLOADS_BLOCKED_MESSAGE,
+  type R2UsageSnapshot,
+} from "#features/storage-usage/server";
 
 const kvValues = vi.hoisted(() => new Map<string, unknown>());
 const createContact = vi.hoisted(() => vi.fn(async () => 7));

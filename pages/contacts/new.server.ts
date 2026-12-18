@@ -1,6 +1,6 @@
 import { defineHandler, defineHead, type InferProps } from "void";
 import { routeUrl } from "void/routes";
-import { refuseCardImageUploadWhenBlocked } from "../../src/r2-usage-store";
+import { refuseCardImageUploadWhenBlocked } from "#features/storage-usage/server";
 import { createContact, listEvents } from "../../src/repository";
 import { newContactInputSchema } from "../../src/schemas";
 

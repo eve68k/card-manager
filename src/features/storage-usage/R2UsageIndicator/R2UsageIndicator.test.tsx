@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { render } from "#shared/testing/dom.ts";
-import { R2UsageIndicator } from "../src/components/R2UsageIndicator";
+import { R2UsageIndicator } from "./R2UsageIndicator";
 
 const mounted: { unmount: () => unknown }[] = [];
 afterEach(async () => {
