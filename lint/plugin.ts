@@ -1,4 +1,5 @@
 import { definePlugin, defineRule, type ESTree } from "vite-plus/lint/plugins";
+import { featureBoundaries } from "./feature-boundaries.ts";
 
 const noComments = defineRule({
   meta: {
@@ -133,5 +134,6 @@ export default definePlugin({
     "japanese-test-title": japaneseTestTitle,
     "pending-submit-button": pendingSubmitButton,
     "use-draft-form": useDraftForm,
+    "feature-boundaries": featureBoundaries,
   },
 });
