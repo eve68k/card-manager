@@ -1,6 +1,5 @@
 import { defineHandler, defineHead, type InferProps } from "void";
-import { createEvent, listEvents } from "../../src/repository";
-import { eventInputSchema } from "../../src/schemas";
+import { createEvent, eventInputSchema, listEvents } from "#features/events/server";
 
 export type Props = InferProps<typeof loader>;
 

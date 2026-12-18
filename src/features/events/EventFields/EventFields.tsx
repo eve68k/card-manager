@@ -1,3 +1,5 @@
+import "./EventFields.css";
+
 export type EventFormData = { name: string; date: string; endDate: string; place: string };
 
 export const emptyEventForm: EventFormData = { name: "", date: "", endDate: "", place: "" };

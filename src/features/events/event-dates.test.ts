@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { formatDateRange } from "../src/event-dates";
+import { formatDateRange } from "./event-dates";
 
 describe("formatDateRange", () => {
   it("1日だけのイベントは日付だけを表示する", () => {

@@ -1,6 +1,6 @@
 import { contactEvents, events } from "@schema";
 import { count, db, desc, eq, sql } from "void/db";
-import type { EventInput } from "../schemas";
+import type { EventInput } from "./schemas";
 
 export async function listEvents() {
   return db

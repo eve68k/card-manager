@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatDateRange } from "../event-dates";
+import { formatDateRange } from "#features/events";
 import { SOCIAL_SERVICE_IDS, SOCIAL_SERVICES, type SocialService } from "../social";
 
 export type ContactFormData = {

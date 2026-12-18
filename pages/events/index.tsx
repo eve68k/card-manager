@@ -1,7 +1,7 @@
 import { Link } from "@void/react";
 import { routeUrl } from "void/routes";
 import { Dialog } from "#shared/ui/Dialog/Dialog.tsx";
-import { EventFields, emptyEventForm } from "../../src/components/EventFields";
+import { EventFields, emptyEventForm, formatDateRange } from "#features/events";
 import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
 import {
   DraftFormView,
@@ -10,7 +10,6 @@ import {
   useDraftForm,
   usePanelOpenedByDraft,
 } from "#shared/forms/draft-form.tsx";
-import { formatDateRange } from "../../src/event-dates";
 import { isoDateInJapan } from "#shared/format.ts";
 import type { Props } from "./index.server";
 

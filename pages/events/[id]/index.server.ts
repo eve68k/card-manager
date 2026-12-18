@@ -1,8 +1,8 @@
 import { HTTPException } from "hono/http-exception";
 import { defineHandler, defineHead, type InferProps } from "void";
 import type { PageParams } from "void/routes";
-import { deleteEvent, getEvent, listContacts, updateEvent } from "../../../src/repository";
-import { eventInputSchema } from "../../../src/schemas";
+import { deleteEvent, eventInputSchema, getEvent, updateEvent } from "#features/events/server";
+import { listContacts } from "../../../src/repository";
 import { idParamSchema } from "#shared/schemas.ts";
 
 export type Props = InferProps<typeof loader>;

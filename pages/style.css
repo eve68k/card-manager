@@ -514,12 +514,6 @@ footer.detail-actions {
   margin-bottom: 6px;
 }
 
-.field-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-  gap: 16px;
-}
-
 .field-error {
   margin: 0;
   font-size: 0.85rem;

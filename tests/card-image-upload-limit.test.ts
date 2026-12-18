@@ -18,8 +18,8 @@ vi.mock("../src/repository", () => ({
   createContact,
   updateContact,
   getContact: async () => null,
-  listEvents: async () => [],
 }));
+vi.mock("#features/events/server", () => ({ listEvents: async () => [] }));
 
 const { action: register } = await import("../pages/contacts/new.server");
 const { action: edit } = await import("../pages/contacts/[id]/edit.server");
