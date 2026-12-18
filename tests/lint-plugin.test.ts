@@ -95,3 +95,113 @@ describe("フォームに下書きの保持を求めるルール", () => {
     ],
   });
 });
+
+describe("機能の境界を守らせるルール", () => {
+  const code = (specifier: string) => `import { a } from "${specifier}";`;
+  tester.run("feature-boundaries", rules["feature-boundaries"]!, {
+    valid: [
+      { code: code("#features/contacts"), filename: "pages/index.tsx" },
+      { code: code("#features/contacts/server"), filename: "pages/index.server.ts" },
+      { code: code("#features/contacts/server"), filename: "routes/api/a.ts" },
+      { code: code("#features/card-image/server"), filename: "src/features/contacts/server.ts" },
+      {
+        code: 'import type { A } from "#features/contacts/server";',
+        filename: "pages/contacts/new.tsx",
+      },
+      {
+        code: 'import { type A } from "#features/contacts/server";',
+        filename: "pages/contacts/new.tsx",
+      },
+      {
+        code: code("#features/events"),
+        filename: "src/features/contacts/ContactFields/ContactFields.tsx",
+      },
+      { code: code("../social"), filename: "src/features/contacts/ContactList/ContactList.tsx" },
+      {
+        code: code("./ContactList"),
+        filename: "src/features/contacts/ContactList/ContactList.test.tsx",
+      },
+      {
+        code: code("#shared/ui/Dialog/Dialog.tsx"),
+        filename: "src/features/events/EventFields/EventFields.tsx",
+      },
+      { code: code("../PendingButton/PendingButton"), filename: "src/shared/ui/Dialog/Dialog.tsx" },
+      { code: code("../ui/PendingButton/PendingButton"), filename: "src/shared/forms/pending.ts" },
+      { code: code("./format"), filename: "src/event-dates.ts" },
+      { code: code("../src/components/Dialog"), filename: "tests/dialog.test.tsx" },
+      { code: code("void/db"), filename: "src/features/events/repository.ts" },
+    ],
+    invalid: [
+      {
+        code: code("#features/contacts/repository"),
+        filename: "pages/index.server.ts",
+        errors: [{ messageId: "deepFeatureImport" }],
+      },
+      {
+        code: code("#features/contacts"),
+        filename: "src/features/contacts/ContactList/ContactList.tsx",
+        errors: [{ messageId: "ownFeatureAlias" }],
+      },
+      {
+        code: code("#shared/ui/Dialog/Dialog.tsx"),
+        filename: "src/shared/forms/draft-form.tsx",
+        errors: [{ messageId: "ownSharedAlias" }],
+      },
+      {
+        code: code("#features/contacts"),
+        filename: "src/shared/ui/Dialog/Dialog.tsx",
+        errors: [{ messageId: "sharedImportsFeature" }],
+      },
+      {
+        code: code("../../features/contacts"),
+        filename: "src/shared/ui/Dialog.tsx",
+        errors: [{ messageId: "sharedImportsFeature" }],
+      },
+      {
+        code: code("../../src/features/contacts/social"),
+        filename: "pages/contacts/new.tsx",
+        errors: [{ messageId: "relativeIntoFeature" }],
+      },
+      {
+        code: code("../events/event-dates"),
+        filename: "src/features/contacts/schemas.ts",
+        errors: [{ messageId: "relativeIntoFeature" }],
+      },
+      {
+        code: code("./features/card-image/card-image"),
+        filename: "src/schemas.ts",
+        errors: [{ messageId: "relativeIntoFeature" }],
+      },
+      {
+        code: code("../../shared/format"),
+        filename: "src/features/events/event-dates.ts",
+        errors: [{ messageId: "relativeIntoShared" }],
+      },
+      {
+        code: code("../../../pages/index.server"),
+        filename: "src/features/contacts/repository.ts",
+        errors: [{ messageId: "importsApp" }],
+      },
+      {
+        code: code("#features/contacts/server"),
+        filename: "pages/contacts/new.tsx",
+        errors: [{ messageId: "serverEntryFromClient" }],
+      },
+      {
+        code: code("#features/card-image/server"),
+        filename: "src/features/contacts/ContactFields/ContactFields.tsx",
+        errors: [{ messageId: "serverEntryFromClient" }],
+      },
+      {
+        code: 'export { a } from "#features/contacts/repository";',
+        filename: "src/schemas.ts",
+        errors: [{ messageId: "deepFeatureImport" }],
+      },
+      {
+        code: 'const m = await import("../src/features/contacts/social");',
+        filename: "tests/social.test.ts",
+        errors: [{ messageId: "relativeIntoFeature" }],
+      },
+    ],
+  });
+});

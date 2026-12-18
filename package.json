@@ -2,6 +2,11 @@
   "name": "card-manager",
   "private": true,
   "type": "module",
+  "imports": {
+    "#features/*/server": "./src/features/*/server.ts",
+    "#features/*": "./src/features/*/index.ts",
+    "#shared/*": "./src/shared/*"
+  },
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
