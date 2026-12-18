@@ -3,7 +3,7 @@ import { routeUrl } from "void/routes";
 import { ConfirmDeleteButton } from "#shared/ui/ConfirmDeleteButton/ConfirmDeleteButton.tsx";
 import { usesUnavatar } from "../../../src/avatar";
 import { SocialAvatar } from "../../../src/components/SocialAvatar";
-import { formatDateRange } from "../../../src/event-dates";
+import { formatDateRange } from "#features/events";
 import { displayHandle, socialLabel, socialUrl } from "../../../src/social";
 import type { Props } from "./index.server";
 
