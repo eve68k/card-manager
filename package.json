@@ -2,6 +2,9 @@
   "name": "card-manager",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
   "imports": {
     "#features/*/server": "./src/features/*/server.ts",
     "#features/*": "./src/features/*/index.ts",
