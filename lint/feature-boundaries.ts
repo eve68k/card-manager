@@ -19,7 +19,7 @@ type Target =
   | { via: "shared-alias" }
   | { via: "relative"; area: Area };
 
-function projectPath(cwd: string, file: string): string {
+export function projectPath(cwd: string, file: string): string {
   return relative(cwd, resolve(cwd, file)).split(sep).join("/");
 }
 

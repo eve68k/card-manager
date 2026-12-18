@@ -205,3 +205,47 @@ describe("機能の境界を守らせるルール", () => {
     ],
   });
 });
+
+describe("import しただけで動く処理を禁止するルール", () => {
+  tester.run("import-side-effects", rules["import-side-effects"]!, {
+    valid: [
+      {
+        code: 'import "./ContactList.css";',
+        filename: "src/features/contacts/ContactList/ContactList.tsx",
+      },
+      { code: 'import { a } from "./a";\nexport const b = a();', filename: "src/shared/format.ts" },
+      { code: "export default function Page() {}", filename: "pages/index.tsx" },
+      { code: "export default defineHandler(() => null);", filename: "routes/api/a.ts" },
+      { code: '"use client";\nexport const a = 1;', filename: "pages/index.tsx" },
+      { code: 'import type {} from "./a";', filename: "src/shared/format.ts" },
+      {
+        code: 'import "#shared/testing/dom.ts";',
+        filename: "src/features/contacts/social.test.ts",
+      },
+      { code: "Object.assign(globalThis, {});", filename: "src/shared/testing/dom.ts" },
+      { code: 'import "./polyfill";', filename: "scripts/verify.ts" },
+    ],
+    invalid: [
+      {
+        code: 'import "./polyfill";',
+        filename: "src/shared/format.ts",
+        errors: [{ messageId: "sideEffectImport" }],
+      },
+      {
+        code: "globalThis.a = 1;",
+        filename: "src/features/events/event-dates.ts",
+        errors: [{ messageId: "topLevelStatement" }],
+      },
+      {
+        code: 'if (typeof window !== "undefined") register();',
+        filename: "pages/layout.tsx",
+        errors: [{ messageId: "topLevelStatement" }],
+      },
+      {
+        code: "customElements.define('x-a', A);",
+        filename: "middleware/auth.ts",
+        errors: [{ messageId: "topLevelStatement" }],
+      },
+    ],
+  });
+});

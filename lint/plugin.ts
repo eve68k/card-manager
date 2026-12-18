@@ -1,5 +1,6 @@
 import { definePlugin, defineRule, type ESTree } from "vite-plus/lint/plugins";
 import { featureBoundaries } from "./feature-boundaries.ts";
+import { importSideEffects } from "./import-side-effects.ts";
 
 const noComments = defineRule({
   meta: {
@@ -135,5 +136,6 @@ export default definePlugin({
     "pending-submit-button": pendingSubmitButton,
     "use-draft-form": useDraftForm,
     "feature-boundaries": featureBoundaries,
+    "import-side-effects": importSideEffects,
   },
 });
