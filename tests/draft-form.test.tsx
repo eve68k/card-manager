@@ -2,7 +2,7 @@ import { RouterContext } from "@void/react";
 import type { ComponentProps, ReactElement } from "react";
 import { VoidActionError } from "void/pages-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { act, click, render } from "./dom";
+import { act, click, render } from "#shared/testing/dom.ts";
 import EditContactPage from "../pages/contacts/[id]/edit";
 import NewContactPage from "../pages/contacts/new";
 import EventPage from "../pages/events/[id]";

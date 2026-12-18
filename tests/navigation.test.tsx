@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ReactNode } from "react";
-import { render } from "./dom";
-import { isLeavingPage, parentPage } from "../src/navigation";
+import { render } from "#shared/testing/dom.ts";
+import { isLeavingPage, parentPage } from "#shared/navigation.ts";
 
 const navigation = vi.hoisted(() => ({
   current: { state: "idle", location: null, method: null } as {

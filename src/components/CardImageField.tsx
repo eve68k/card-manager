@@ -2,10 +2,10 @@ import { useState } from "react";
 import type { Quad } from "../card-crop";
 import { CARD_IMAGE_DELETION } from "../card-image";
 import type { PreparedCard } from "../card-ocr-client";
-import { usePendingTask } from "../pending";
+import { usePendingTask } from "#shared/forms/pending.ts";
 import { AttachedCardImage, type AttachedPhoto } from "./AttachedCardImage";
 import type { CropPhoto } from "./CardCropEditor";
-import { Spinner } from "./PendingButton";
+import { Spinner } from "#shared/ui/PendingButton/PendingButton.tsx";
 
 export const CARD_IMAGE_FIELD_MESSAGES = {
   empty: "名刺の画像はまだありません。",

@@ -1,7 +1,7 @@
 import { RouterContext } from "@void/react";
 import type { ComponentProps, ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { act, click, render } from "./dom";
+import { act, click, render } from "#shared/testing/dom.ts";
 import ContactPage from "../pages/contacts/[id]";
 import EditContactPage from "../pages/contacts/[id]/edit";
 import { CARD_IMAGE_DELETION } from "../src/card-image";

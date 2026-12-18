@@ -6,8 +6,8 @@ import { cropCardPhoto, loadCardPhoto } from "../../../src/card-photo";
 import { useAttachedCardPhoto } from "../../../src/components/AttachedCardImage";
 import { CardImageField } from "../../../src/components/CardImageField";
 import { ContactFields, type ContactFormData } from "../../../src/components/ContactFields";
-import { PendingButton } from "../../../src/components/PendingButton";
-import { DraftFormView, FormErrorBoundary, useDraftForm } from "../../../src/draft-form";
+import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
+import { DraftFormView, FormErrorBoundary, useDraftForm } from "#shared/forms/draft-form.tsx";
 import { supportedSocialLinks } from "../../../src/social";
 import type { Props } from "./edit.server";
 

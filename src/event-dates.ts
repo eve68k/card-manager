@@ -1,4 +1,4 @@
-import { formatDate } from "./format";
+import { formatDate } from "#shared/format.ts";
 
 export type EventSchedule = { date: string | null; endDate: string | null };
 

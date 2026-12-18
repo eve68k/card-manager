@@ -78,7 +78,7 @@ describe("フォームに下書きの保持を求めるルール", () => {
       { code: 'import { Link, action } from "@void/react";', filename: "pages/a.tsx" },
       {
         code: 'import { Form, useForm } from "@void/react";',
-        filename: "/repo/src/draft-form.tsx",
+        filename: "/repo/src/shared/forms/draft-form.tsx",
       },
     ],
     invalid: [

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { act, click, deferred, render } from "./dom";
-import { ConfirmDeleteButton } from "../src/components/ConfirmDeleteButton";
-import { PendingButton } from "../src/components/PendingButton";
-import { usePendingTask } from "../src/pending";
+import { act, click, deferred, render } from "#shared/testing/dom.ts";
+import { ConfirmDeleteButton } from "#shared/ui/ConfirmDeleteButton/ConfirmDeleteButton.tsx";
+import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
+import { usePendingTask } from "#shared/forms/pending.ts";
 
 afterEach(() => {
   document.body.innerHTML = "";

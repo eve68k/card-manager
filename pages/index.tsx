@@ -1,8 +1,8 @@
 import { Link, useRouter } from "@void/react";
 import { useState } from "react";
 import { ContactList } from "../src/components/ContactList";
-import { PendingButton } from "../src/components/PendingButton";
-import { usePendingTask } from "../src/pending";
+import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
+import { usePendingTask } from "#shared/forms/pending.ts";
 import type { Props } from "./index.server";
 
 export default function ContactsPage({ contacts, tags, search, event }: Props) {

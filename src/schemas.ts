@@ -82,5 +82,3 @@ export const contactSearchSchema = z.object({
 });
 
 export type ContactSearch = z.infer<typeof contactSearchSchema>;
-
-export const idParamSchema = z.coerce.number().int().positive();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { formatDate, isoDateInJapan } from "../src/format";
+import { formatDate, isoDateInJapan } from "./format";
 
 describe("formatDate", () => {
   it("YYYY-MM-DDをYYYY/MM/DDで表示する", () => {

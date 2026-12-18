@@ -1,17 +1,17 @@
 import { Link } from "@void/react";
 import { routeUrl } from "void/routes";
-import { Dialog } from "../../src/components/Dialog";
+import { Dialog } from "#shared/ui/Dialog/Dialog.tsx";
 import { EventFields, emptyEventForm } from "../../src/components/EventFields";
-import { PendingButton } from "../../src/components/PendingButton";
+import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
 import {
   DraftFormView,
   draftKey,
   FormErrorBoundary,
   useDraftForm,
   usePanelOpenedByDraft,
-} from "../../src/draft-form";
+} from "#shared/forms/draft-form.tsx";
 import { formatDateRange } from "../../src/event-dates";
-import { isoDateInJapan } from "../../src/format";
+import { isoDateInJapan } from "#shared/format.ts";
 import type { Props } from "./index.server";
 
 function NewEventForm({ onClose }: { onClose: () => void }) {
