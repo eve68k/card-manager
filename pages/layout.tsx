@@ -23,10 +23,13 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="app">
       <header className="app-header">
-        {parent && <BackLink to={parent} />}
-        <Link href="/" className="app-title">
-          名刺管理
-        </Link>
+        {parent ? (
+          <BackLink to={parent} />
+        ) : (
+          <Link href="/" className="app-title">
+            名刺管理
+          </Link>
+        )}
         <R2UsageIndicator notices={r2Notices} />
         <nav className="app-nav">
           <Link href="/">人物</Link>

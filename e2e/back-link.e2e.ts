@@ -1,13 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { open } from "./app.ts";
 
-test("一覧には戻るボタンが出ない", async ({ page }) => {
-  await open(page, "/");
-  await expect(page.getByRole("link", { name: "戻る" })).toBeHidden();
-  await open(page, "/events");
-  await expect(page.getByRole("link", { name: "戻る" })).toBeHidden();
-});
-
 test("絞り込んだ一覧から開いた人物の詳細で戻ると、絞り込んだままの一覧に戻る", async ({ page }) => {
   await open(page, "/");
   await page.getByRole("searchbox", { name: "検索キーワード" }).fill("WebAssembly");
@@ -71,4 +64,15 @@ test("イベントの詳細で戻るとイベントの一覧に行く", async ({
   await page.getByRole("link", { name: "戻る" }).click();
 
   await expect(page).toHaveURL(/\/events$/);
+});
+
+test("戻るボタンの矢印と文字は縦の中心が揃い、ヘッダーにアプリ名は出ない", async ({ page }) => {
+  await open(page, "/contacts/new");
+  const backLink = page.getByRole("link", { name: "戻る" });
+  const icon = await backLink.locator("svg").boundingBox();
+  const label = await backLink.getByText("戻る").boundingBox();
+  if (!icon || !label) throw new Error("戻るボタンの矢印か文字が表示されていない");
+
+  expect(Math.abs(icon.y + icon.height / 2 - (label.y + label.height / 2))).toBeLessThanOrEqual(1);
+  await expect(page.locator("header").getByText("名刺管理")).toBeHidden();
 });

@@ -13,8 +13,24 @@ export function BackLink({ to }: { to: RouteUrl }) {
         history.back();
       }}
     >
-      <span aria-hidden="true">‹</span>
-      戻る
+      <svg
+        className="back-link-icon"
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path
+          d="M15 5l-7 7 7 7"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="back-link-label">戻る</span>
     </Link>
   );
 }

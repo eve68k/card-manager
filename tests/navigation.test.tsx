@@ -80,18 +80,28 @@ describe("parentPage", () => {
 });
 
 describe("Layout", () => {
-  it("下層の画面では、ヘッダーの左端に親の画面への戻るリンクを出す", async () => {
+  it("下層の画面では、ヘッダーの左端にアプリ名の代わりに親の画面への戻るリンクを出す", async () => {
     currentUrl.current = "http://localhost/contacts/12/edit";
     const { container } = await render(<Layout>編集</Layout>);
-    const first = container.querySelector("header")?.firstElementChild;
-    expect(first?.textContent).toBe("‹戻る");
+    const header = container.querySelector("header");
+    const first = header?.firstElementChild;
+    expect(first?.textContent).toBe("戻る");
     expect(first?.getAttribute("href")).toBe("/contacts/12");
+    expect(header?.textContent).not.toContain("名刺管理");
   });
 
-  it("一覧の画面では、戻るリンクを出さない", async () => {
-    const { container } = await render(<Layout>イベント一覧</Layout>);
-    expect(container.querySelector(".back-link")).toBeNull();
-  });
+  it.each(["http://localhost/", "http://localhost/?tag=Rust", "http://localhost/events"])(
+    "一覧の画面 %s では、戻るリンクを出さず、アプリ名を出す",
+    async (url) => {
+      currentUrl.current = url;
+      const { container } = await render(<Layout>一覧</Layout>);
+      expect(container.querySelector(".back-link")).toBeNull();
+      expect(
+        [...container.querySelectorAll("a")].some((a) => a.textContent?.includes("戻る")),
+      ).toBe(false);
+      expect(container.querySelector("header")?.textContent).toContain("名刺管理");
+    },
+  );
 
   it("別のページを読み込んでいる間は、内容の上に読み込み中の表示を出す", async () => {
     navigation.current = loadingTo("/events/1");

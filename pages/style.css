@@ -904,6 +904,7 @@ footer.detail-actions {
   align-items: center;
   gap: 2px;
   min-height: var(--tap);
+  margin-right: auto;
   margin-left: -8px;
   padding: 0 8px;
   color: var(--accent);
@@ -912,7 +913,11 @@ footer.detail-actions {
   white-space: nowrap;
 }
 
-.back-link span {
-  font-size: 1.5rem;
-  line-height: 1;
+.back-link-icon {
+  display: block;
+  flex: none;
+}
+
+.back-link-label {
+  line-height: 20px;
 }
