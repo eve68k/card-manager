@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { usePendingTask } from "../pending";
-import { PendingButton } from "./PendingButton";
+import { usePendingTask } from "../../forms/pending";
+import { PendingButton } from "../PendingButton/PendingButton";
 
 export function ConfirmDeleteButton({
   label,

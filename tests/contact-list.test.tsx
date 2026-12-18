@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { render } from "./dom";
+import { render } from "#shared/testing/dom.ts";
 
 vi.mock("@void/react", () => ({
   Link: ({ children, className }: { children: unknown; className?: string }) => (

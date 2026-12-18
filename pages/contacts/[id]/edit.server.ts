@@ -3,7 +3,8 @@ import { defineHandler, defineHead, type InferProps } from "void";
 import { type PageParams, routeUrl } from "void/routes";
 import { getContact, listEvents, updateContact } from "../../../src/repository";
 import { refuseCardImageUploadWhenBlocked } from "../../../src/r2-usage-store";
-import { editContactInputSchema, idParamSchema } from "../../../src/schemas";
+import { editContactInputSchema } from "../../../src/schemas";
+import { idParamSchema } from "#shared/schemas.ts";
 import { formatTags } from "../../../src/tags";
 
 export type Props = InferProps<typeof loader>;

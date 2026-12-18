@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { act, click, render } from "./dom";
+import { act, click, render } from "#shared/testing/dom.ts";
 import type { CardFields } from "../src/card-ocr";
 import {
   CARD_OCR_FAILURE_MESSAGES,

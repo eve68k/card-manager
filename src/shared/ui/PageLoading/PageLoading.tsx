@@ -1,4 +1,4 @@
-import { Spinner } from "./PendingButton";
+import { Spinner } from "../PendingButton/PendingButton";
 
 export function PageLoading() {
   return (

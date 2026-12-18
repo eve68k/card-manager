@@ -1,9 +1,9 @@
 import { Link, useNavigation, useRouter, useShared } from "@void/react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { BackLink } from "../src/components/BackLink";
-import { PageLoading } from "../src/components/PageLoading";
+import { BackLink } from "#shared/ui/BackLink/BackLink.tsx";
+import { PageLoading } from "#shared/ui/PageLoading/PageLoading.tsx";
 import { R2UsageIndicator } from "../src/components/R2UsageIndicator";
-import { isLeavingPage, parentPage, rememberPreviousPage } from "../src/navigation";
+import { isLeavingPage, parentPage, rememberPreviousPage } from "#shared/navigation.ts";
 import "./style.css";
 
 export default function Layout({ children }: { children: ReactNode }) {

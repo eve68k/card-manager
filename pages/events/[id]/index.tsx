@@ -1,17 +1,17 @@
 import { action } from "@void/react";
-import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
+import { ConfirmDeleteButton } from "#shared/ui/ConfirmDeleteButton/ConfirmDeleteButton.tsx";
 import { ContactList } from "../../../src/components/ContactList";
 import { EventFields } from "../../../src/components/EventFields";
 import { formatDateRange } from "../../../src/event-dates";
 import type { Props } from "./index.server";
-import { PendingButton } from "../../../src/components/PendingButton";
+import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
 import {
   DraftFormView,
   draftKey,
   FormErrorBoundary,
   useDraftForm,
   usePanelOpenedByDraft,
-} from "../../../src/draft-form";
+} from "#shared/forms/draft-form.tsx";
 
 function EditEventForm({ event, onClose }: Pick<Props, "event"> & { onClose: () => void }) {
   const draft = useDraftForm(

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { clampPoint, fullQuad, type Point, type Quad, type Size } from "../card-crop";
-import { PendingButton } from "./PendingButton";
+import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
 
 const CORNER_LABELS = ["左上", "右上", "右下", "左下"] as const;
 

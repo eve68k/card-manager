@@ -43,9 +43,9 @@ describe("structureProblems", () => {
   });
 
   it("移したファイルが LEGACY_SOURCES に残っていると指摘する", () => {
-    const files = LEGACY_SOURCES.filter((file) => file !== "src/format.ts");
-    expect(structureProblems(files)).toEqual([
-      expect.stringContaining("src/format.ts: 移動または削除したファイルは"),
+    const [moved, ...rest] = LEGACY_SOURCES;
+    expect(structureProblems(rest)).toEqual([
+      expect.stringContaining(`${moved}: 移動または削除したファイルは`),
     ]);
   });
 

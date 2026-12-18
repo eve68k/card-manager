@@ -100,14 +100,14 @@ const pendingSubmitButton = defineRule({
 });
 
 const FORM_PRIMITIVES = new Set(["Form", "useForm"]);
-const DRAFT_FORM_MODULE = /(^|[\\/])src[\\/]draft-form\.tsx$/;
+const DRAFT_FORM_MODULE = /(^|[\\/])src[\\/]shared[\\/]forms[\\/]draft-form\.tsx$/;
 
 const useDraftForm = defineRule({
   meta: {
     type: "problem",
     messages: {
       useDraftForm:
-        "{{name}} を @void/react から直接使わず、src/draft-form.tsx の useDraftForm と DraftFormView を使ってください。サーバーエラーや通信失敗で入力内容が失われないようにするためです。",
+        "{{name}} を @void/react から直接使わず、src/shared/forms/draft-form.tsx の useDraftForm と DraftFormView を使ってください。サーバーエラーや通信失敗で入力内容が失われないようにするためです。",
     },
   },
   create(context) {

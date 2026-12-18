@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  chunkForInClause,
-  chunkRowsForInsert,
-  D1_BOUND_PARAMETER_LIMIT,
-} from "../src/repository/chunk";
+import { chunkForInClause, chunkRowsForInsert, D1_BOUND_PARAMETER_LIMIT } from "./chunk";
 
 function boundParameters(rows: readonly Record<string, unknown>[]): number {
   return rows.reduce((sum, row) => sum + Object.keys(row).length, 0);

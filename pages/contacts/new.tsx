@@ -8,8 +8,8 @@ import {
   emptyContactForm,
   type ContactFormData,
 } from "../../src/components/ContactFields";
-import { PendingButton } from "../../src/components/PendingButton";
-import { DraftFormView, FormErrorBoundary, useDraftForm } from "../../src/draft-form";
+import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
+import { DraftFormView, FormErrorBoundary, useDraftForm } from "#shared/forms/draft-form.tsx";
 import type { Props } from "./new.server";
 
 type NewContactFormData = ContactFormData & { cardImage: string };

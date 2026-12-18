@@ -1,6 +1,6 @@
 import { action, Link } from "@void/react";
 import { routeUrl } from "void/routes";
-import { ConfirmDeleteButton } from "../../../src/components/ConfirmDeleteButton";
+import { ConfirmDeleteButton } from "#shared/ui/ConfirmDeleteButton/ConfirmDeleteButton.tsx";
 import { usesUnavatar } from "../../../src/avatar";
 import { SocialAvatar } from "../../../src/components/SocialAvatar";
 import { formatDateRange } from "../../../src/event-dates";

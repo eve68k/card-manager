@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { act, click, render } from "./dom";
+import { act, click, render } from "#shared/testing/dom.ts";
 import type { Quad } from "../src/card-crop";
 import type { PreparedCard } from "../src/card-ocr-client";
 import {
