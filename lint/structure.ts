@@ -4,18 +4,6 @@ export const FEATURES: readonly string[] = ["contacts", "events", "card-image", 
 
 export const SHARED_GROUPS: readonly string[] = ["ui", "forms", "db", "testing"];
 
-export const LEGACY_SOURCES: readonly string[] = [
-  "src/avatar.ts",
-  "src/components/ContactFields.tsx",
-  "src/components/ContactList.tsx",
-  "src/components/SocialAvatar.tsx",
-  "src/repository/contacts.ts",
-  "src/repository/index.ts",
-  "src/schemas.ts",
-  "src/social.ts",
-  "src/tags.ts",
-];
-
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 const SOURCE_EXTENSIONS = [".ts", ".tsx"];
@@ -87,7 +75,6 @@ function colocationProblems(file: string, files: ReadonlySet<string>): string[] 
 
 export function structureProblems(trackedFiles: readonly string[]): string[] {
   const files = new Set(trackedFiles);
-  const legacy = new Set(LEGACY_SOURCES);
   const problems: string[] = [];
   for (const file of trackedFiles) {
     if (file.startsWith("pages/")) problems.push(...pagesProblems(file));
@@ -96,17 +83,11 @@ export function structureProblems(trackedFiles: readonly string[]): string[] {
       problems.push(...featureProblems(file, files), ...colocationProblems(file, files));
     } else if (file.startsWith("src/shared/")) {
       problems.push(...sharedProblems(file), ...colocationProblems(file, files));
-    } else if (!legacy.has(file)) {
+    } else {
       problems.push(
         `${file}: src/ の下には features/ と shared/ だけを置きます。機能のものは src/features/<機能>/ に、機能をまたぐものは src/shared/ に置いてください。`,
       );
     }
-  }
-  for (const file of LEGACY_SOURCES) {
-    if (!files.has(file))
-      problems.push(
-        `${file}: 移動または削除したファイルは lint/structure.ts の LEGACY_SOURCES から消してください。`,
-      );
   }
   return problems;
 }

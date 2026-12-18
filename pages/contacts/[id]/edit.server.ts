@@ -2,11 +2,14 @@ import { HTTPException } from "hono/http-exception";
 import { defineHandler, defineHead, type InferProps } from "void";
 import { type PageParams, routeUrl } from "void/routes";
 import { listEvents } from "#features/events/server";
-import { getContact, updateContact } from "../../../src/repository";
+import {
+  editContactInputSchema,
+  formatTags,
+  getContact,
+  updateContact,
+} from "#features/contacts/server";
 import { refuseCardImageUploadWhenBlocked } from "#features/storage-usage/server";
-import { editContactInputSchema } from "../../../src/schemas";
 import { idParamSchema } from "#shared/schemas.ts";
-import { formatTags } from "../../../src/tags";
 
 export type Props = InferProps<typeof loader>;
 

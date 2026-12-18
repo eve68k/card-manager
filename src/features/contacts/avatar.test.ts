@@ -9,7 +9,7 @@ import {
   unavatarUrl,
   usesUnavatar,
   NOT_FOUND_TTL_SECONDS,
-} from "../src/avatar";
+} from "./avatar";
 
 const IMAGE = new Uint8Array([1, 2, 3]).buffer;
 

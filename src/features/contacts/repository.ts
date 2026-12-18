@@ -28,9 +28,9 @@ import {
   cardImageUrl,
   newCardImageObjectKey,
 } from "#features/card-image/server";
-import type { ContactInput, ContactSearch, EditContactInput, NewContactInput } from "../schemas";
-import { normalizeSocialLink } from "../social";
-import { parseTags } from "../tags";
+import type { ContactInput, ContactSearch, EditContactInput, NewContactInput } from "./schemas";
+import { normalizeSocialLink } from "./social";
+import { parseTags } from "./tags";
 import { chunkForInClause, chunkRowsForInsert } from "#shared/db/chunk.ts";
 import { contains, runBatch } from "#shared/db/sql.ts";
 

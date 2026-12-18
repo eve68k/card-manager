@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { CARD_IMAGE_DELETION } from "#features/card-image/server";
-import { contactInputSchema, editContactInputSchema, newContactInputSchema } from "../src/schemas";
+import { contactInputSchema, editContactInputSchema, newContactInputSchema } from "./schemas";
 
 const validContact = {
   name: " 山田 花子 ",

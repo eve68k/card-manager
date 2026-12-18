@@ -2,8 +2,7 @@ import { defineHandler, defineHead, type InferProps } from "void";
 import { routeUrl } from "void/routes";
 import { refuseCardImageUploadWhenBlocked } from "#features/storage-usage/server";
 import { listEvents } from "#features/events/server";
-import { createContact } from "../../src/repository";
-import { newContactInputSchema } from "../../src/schemas";
+import { createContact, newContactInputSchema } from "#features/contacts/server";
 
 export type Props = InferProps<typeof loader>;
 

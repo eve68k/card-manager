@@ -7,11 +7,7 @@ import {
   readCardWithServer,
   useAttachedCardPhoto,
 } from "#features/card-image";
-import {
-  ContactFields,
-  emptyContactForm,
-  type ContactFormData,
-} from "../../src/components/ContactFields";
+import { ContactFields, emptyContactForm, type ContactFormData } from "#features/contacts";
 import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
 import { DraftFormView, FormErrorBoundary, useDraftForm } from "#shared/forms/draft-form.tsx";
 import type { Props } from "./new.server";

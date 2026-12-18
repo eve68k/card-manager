@@ -14,7 +14,7 @@ vi.mock("void/kv", () => ({ kv: { get: async (key: string) => kvValues.get(key) 
 vi.mock("void/routes", () => ({
   routeUrl: (_path: string, { params }: { params: { id: number } }) => `/contacts/${params.id}`,
 }));
-vi.mock("../src/repository", () => ({
+vi.mock("../src/features/contacts/repository", () => ({
   createContact,
   updateContact,
   getContact: async () => null,

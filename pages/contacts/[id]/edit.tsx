@@ -8,10 +8,9 @@ import {
   requestCardOcr,
   useAttachedCardPhoto,
 } from "#features/card-image";
-import { ContactFields, type ContactFormData } from "../../../src/components/ContactFields";
+import { ContactFields, type ContactFormData, supportedSocialLinks } from "#features/contacts";
 import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
 import { DraftFormView, FormErrorBoundary, useDraftForm } from "#shared/forms/draft-form.tsx";
-import { supportedSocialLinks } from "../../../src/social";
 import type { Props } from "./edit.server";
 
 type EditContactFormData = ContactFormData & { cardImage: string };
