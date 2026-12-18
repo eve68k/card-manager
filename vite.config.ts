@@ -15,6 +15,7 @@ export default defineConfig({
       "card-manager/pending-submit-button": "error",
       "card-manager/use-draft-form": "error",
       "card-manager/feature-boundaries": "error",
+      "card-manager/import-side-effects": "error",
       "no-alert": "error",
       "import/no-cycle": "error",
     },
