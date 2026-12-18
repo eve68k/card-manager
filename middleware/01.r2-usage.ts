@@ -1,6 +1,6 @@
 import { defineMiddleware } from "void";
-import type { R2UsageNotice } from "../src/r2-usage";
-import { loadR2UsageNotices } from "../src/r2-usage-store";
+import type { R2UsageNotice } from "#features/storage-usage";
+import { loadR2UsageNotices } from "#features/storage-usage/server";
 
 declare module "void" {
   interface CloudContextVariables {

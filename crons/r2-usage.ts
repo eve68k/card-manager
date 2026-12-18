@@ -1,8 +1,12 @@
 import { defineScheduled } from "void";
 import { env } from "void/env";
 import { kv } from "void/kv";
-import { R2_USAGE_KV_KEY, usageLevel } from "../src/r2-usage";
-import { recordR2Usage, usageReport } from "../src/r2-usage-check";
+import {
+  R2_USAGE_KV_KEY,
+  recordR2Usage,
+  usageLevel,
+  usageReport,
+} from "#features/storage-usage/server";
 
 export const cron = "7 * * * *";
 

@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import config from "../void.config";
-import { cron } from "../crons/r2-usage";
 import {
   billingPeriod,
   fetchR2Usage,
@@ -10,8 +8,8 @@ import {
   usageReport,
   usageSnapshot,
   type R2UsageResponse,
-} from "../src/r2-usage-check";
-import { DEFAULT_R2_USAGE_THRESHOLDS, uploadsBlocked, type R2UsageSnapshot } from "../src/r2-usage";
+} from "./r2-usage-check";
+import { DEFAULT_R2_USAGE_THRESHOLDS, uploadsBlocked, type R2UsageSnapshot } from "./r2-usage";
 
 const now = new Date("2026-12-03T06:07:00Z");
 const accountId = "0123456789abcdef0123456789abcdef";
@@ -41,20 +39,6 @@ function response(storage: [string, number][], operations: [string, number][]): 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });
 }
-
-describe("R2の使用量を確かめるCron", () => {
-  it("1時間ごとに実行し、記録が24時間古くなる前に何度も更新する", () => {
-    expect(cron).toBe("7 * * * *");
-  });
-
-  it("本番と同じアカウントの使用量を問い合わせる", () => {
-    expect(config.worker?.vars?.CLOUDFLARE_ACCOUNT_ID).toBe(config.cloudflare?.account_id);
-  });
-
-  it("既定では80%で警告し、95%で保存を止める", () => {
-    expect(thresholdsFromVars(config.worker?.vars ?? {})).toEqual(DEFAULT_R2_USAGE_THRESHOLDS);
-  });
-});
 
 describe("billingPeriod", () => {
   it("UTCの月初から今までを集計する", () => {

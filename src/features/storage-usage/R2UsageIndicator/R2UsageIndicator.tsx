@@ -1,4 +1,5 @@
 import type { R2UsageNotice } from "../r2-usage";
+import "./R2UsageIndicator.css";
 
 export function R2UsageIndicator({ notices }: { notices: R2UsageNotice[] }) {
   if (notices.length === 0) return null;

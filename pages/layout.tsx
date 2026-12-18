@@ -2,7 +2,7 @@ import { Link, useNavigation, useRouter, useShared } from "@void/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { BackLink } from "#shared/ui/BackLink/BackLink.tsx";
 import { PageLoading } from "#shared/ui/PageLoading/PageLoading.tsx";
-import { R2UsageIndicator } from "../src/components/R2UsageIndicator";
+import { R2UsageIndicator } from "#features/storage-usage";
 import { isLeavingPage, parentPage, rememberPreviousPage } from "#shared/navigation.ts";
 import "./style.css";
 
