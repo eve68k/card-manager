@@ -1,3 +1,4 @@
+import "./PageLoading.css";
 import { Spinner } from "../PendingButton/PendingButton";
 
 export function PageLoading() {
