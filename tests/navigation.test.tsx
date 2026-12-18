@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ReactNode } from "react";
 import { render } from "./dom";
-import { isLeavingPage } from "../src/navigation";
+import { isLeavingPage, parentPage } from "../src/navigation";
 
 const navigation = vi.hoisted(() => ({
   current: { state: "idle", location: null, method: null } as {
@@ -11,16 +11,28 @@ const navigation = vi.hoisted(() => ({
   },
 }));
 
+const currentUrl = vi.hoisted(() => ({ current: "http://localhost/events" }));
+
 const shared = vi.hoisted(() => ({
   current: { r2Notices: [] as { severity: "caution" | "danger"; text: string }[] },
 }));
 
 vi.mock("@void/react", () => ({
-  Link: ({ href, children }: { href: string; children: ReactNode }) => (
-    <a href={href}>{children}</a>
+  Link: ({
+    href,
+    className,
+    children,
+  }: {
+    href: string;
+    className?: string;
+    children: ReactNode;
+  }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
   ),
   useNavigation: () => navigation.current,
-  useRouter: () => ({ url: new URL("http://localhost/events") }),
+  useRouter: () => ({ url: new URL(currentUrl.current) }),
   useShared: () => shared.current,
 }));
 
@@ -36,6 +48,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   navigation.current = { state: "idle", location: null, method: null };
   shared.current = { r2Notices: [] };
+  currentUrl.current = "http://localhost/events";
 });
 
 describe("isLeavingPage", () => {
@@ -52,7 +65,44 @@ describe("isLeavingPage", () => {
   });
 });
 
+describe("parentPage", () => {
+  it("下層の画面には、戻り先として決まった親の画面を返す", () => {
+    expect(parentPage("/contacts/new")).toBe("/");
+    expect(parentPage("/contacts/12")).toBe("/");
+    expect(parentPage("/contacts/12/edit")).toBe("/contacts/12");
+    expect(parentPage("/events/3")).toBe("/events");
+  });
+
+  it("一覧の画面には戻り先がない", () => {
+    expect(parentPage("/")).toBeNull();
+    expect(parentPage("/events")).toBeNull();
+  });
+});
+
 describe("Layout", () => {
+  it("下層の画面では、ヘッダーの左端にアプリ名の代わりに親の画面への戻るリンクを出す", async () => {
+    currentUrl.current = "http://localhost/contacts/12/edit";
+    const { container } = await render(<Layout>編集</Layout>);
+    const header = container.querySelector("header");
+    const first = header?.firstElementChild;
+    expect(first?.textContent).toBe("戻る");
+    expect(first?.getAttribute("href")).toBe("/contacts/12");
+    expect(header?.textContent).not.toContain("名刺管理");
+  });
+
+  it.each(["http://localhost/", "http://localhost/?tag=Rust", "http://localhost/events"])(
+    "一覧の画面 %s では、戻るリンクを出さず、アプリ名を出す",
+    async (url) => {
+      currentUrl.current = url;
+      const { container } = await render(<Layout>一覧</Layout>);
+      expect(container.querySelector(".back-link")).toBeNull();
+      expect(
+        [...container.querySelectorAll("a")].some((a) => a.textContent?.includes("戻る")),
+      ).toBe(false);
+      expect(container.querySelector("header")?.textContent).toContain("名刺管理");
+    },
+  );
+
   it("別のページを読み込んでいる間は、内容の上に読み込み中の表示を出す", async () => {
     navigation.current = loadingTo("/events/1");
     const { container } = await render(<Layout>イベント一覧</Layout>);
