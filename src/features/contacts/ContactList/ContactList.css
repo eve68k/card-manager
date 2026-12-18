@@ -1,0 +1,24 @@
+.card .chips {
+  margin-top: 4px;
+}
+
+.card-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-heading .card-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.no-card-image {
+  flex: none;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+  color: var(--text-sub);
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+}

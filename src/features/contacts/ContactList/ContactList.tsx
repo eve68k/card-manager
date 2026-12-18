@@ -1,3 +1,4 @@
+import "./ContactList.css";
 import { Link } from "@void/react";
 import { routeUrl } from "void/routes";
 
