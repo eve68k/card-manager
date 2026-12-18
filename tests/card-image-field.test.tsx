@@ -4,17 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { act, click, render } from "#shared/testing/dom.ts";
 import ContactPage from "../pages/contacts/[id]";
 import EditContactPage from "../pages/contacts/[id]/edit";
-import { CARD_IMAGE_DELETION } from "../src/card-image";
-import type { CardReading } from "../src/card-ocr";
-import { attachedCardImageHints } from "../src/components/AttachedCardImage";
-import { CARD_IMAGE_FIELD_MESSAGES } from "../src/components/CardImageField";
+import {
+  attachedCardImageHints,
+  CARD_IMAGE_DELETION,
+  CARD_IMAGE_FIELD_MESSAGES,
+  type CardReading,
+} from "#features/card-image";
 
 const { loadCardPhoto, requestCardOcr } = vi.hoisted(() => ({
   loadCardPhoto: vi.fn(),
   requestCardOcr: vi.fn(),
 }));
-vi.mock("../src/card-photo", () => ({ loadCardPhoto, cropCardPhoto: () => "data:cropped" }));
-vi.mock("../src/card-ocr-client", () => ({ requestCardOcr }));
+vi.mock("../src/features/card-image/card-photo", () => ({
+  loadCardPhoto,
+  cropCardPhoto: () => "data:cropped",
+}));
+vi.mock("../src/features/card-image/card-ocr-client", () => ({ requestCardOcr }));
 
 type Router = ComponentProps<typeof RouterContext.Provider>["value"];
 

@@ -6,7 +6,7 @@ import {
   cardOcrRequest,
   cardOcrRequestSchema,
   parseCardOcrCompletion,
-} from "../../src/card-ocr";
+} from "#features/card-image/server";
 
 export const POST = defineHandler.withValidator({
   body: cardOcrRequestSchema,

@@ -1,10 +1,13 @@
 import { Link } from "@void/react";
 import { routeUrl } from "void/routes";
-import { CARD_IMAGE_DELETION } from "../../../src/card-image";
-import { requestCardOcr } from "../../../src/card-ocr-client";
-import { cropCardPhoto, loadCardPhoto } from "../../../src/card-photo";
-import { useAttachedCardPhoto } from "../../../src/components/AttachedCardImage";
-import { CardImageField } from "../../../src/components/CardImageField";
+import {
+  CARD_IMAGE_DELETION,
+  CardImageField,
+  cropCardPhoto,
+  loadCardPhoto,
+  requestCardOcr,
+  useAttachedCardPhoto,
+} from "#features/card-image";
 import { ContactFields, type ContactFormData } from "../../../src/components/ContactFields";
 import { PendingButton } from "#shared/ui/PendingButton/PendingButton.tsx";
 import { DraftFormView, FormErrorBoundary, useDraftForm } from "#shared/forms/draft-form.tsx";

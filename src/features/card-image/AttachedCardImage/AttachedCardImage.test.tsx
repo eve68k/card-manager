@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { act, click, render } from "#shared/testing/dom.ts";
-import type { Quad } from "../src/card-crop";
-import type { PreparedCard } from "../src/card-ocr-client";
+import type { Quad } from "../card-crop";
+import type { PreparedCard } from "../card-ocr-client";
 import {
   AttachedCardImage,
   attachedCardImageHints,
   useAttachedCardPhoto,
-} from "../src/components/AttachedCardImage";
-import type { CropPhoto } from "../src/components/CardCropEditor";
+} from "./AttachedCardImage";
+import type { CropPhoto } from "../CardCropEditor/CardCropEditor";
 
 const photo: CropPhoto = { url: "data:image/jpeg;base64,photo", size: { width: 400, height: 300 } };
 const normalized: Quad = [
