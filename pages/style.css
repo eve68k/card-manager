@@ -444,19 +444,6 @@ footer.detail-actions {
   gap: 8px;
 }
 
-.page-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.page-heading h1,
-.page-heading h2 {
-  margin: 0;
-}
-
 .form {
   display: grid;
   gap: 16px;
