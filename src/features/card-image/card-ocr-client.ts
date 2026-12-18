@@ -1,7 +1,7 @@
 import type { Quad } from "./card-crop";
 import { parseCardOcrResponse, type CardReading } from "./card-ocr";
 import { CardOcrFailure, cardOcrFailureFromStatus } from "./card-ocr-failure";
-import type { ReadCard } from "./components/CardOcrPanel";
+import type { ReadCard } from "./CardOcrPanel/CardOcrPanel";
 
 export async function requestCardOcr(
   image: string,

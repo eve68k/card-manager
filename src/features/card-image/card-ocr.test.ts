@@ -6,7 +6,7 @@ import {
   parseCardOcrCompletion,
   parseCardCorners,
   parseCardOcrResponse,
-} from "../src/card-ocr";
+} from "./card-ocr";
 
 const corners = [
   { x: 100, y: 200 },

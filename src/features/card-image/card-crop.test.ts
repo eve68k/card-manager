@@ -9,7 +9,7 @@ import {
   warpQuad,
   type Point,
   type Quad,
-} from "../src/card-crop";
+} from "./card-crop";
 
 function inside(quad: Quad, { x, y }: Point): boolean {
   for (let i = 0; i < 4; i++) {

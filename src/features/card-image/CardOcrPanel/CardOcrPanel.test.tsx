@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { act, click, render } from "#shared/testing/dom.ts";
-import type { CardFields } from "../src/card-ocr";
+import type { CardFields } from "../card-ocr";
 import {
   CARD_OCR_FAILURE_MESSAGES,
   CardOcrFailure,
   type CardOcrFailureKind,
-} from "../src/card-ocr-failure";
-import { CardOcrPanel, type ReadCard } from "../src/components/CardOcrPanel";
+} from "../card-ocr-failure";
+import { CardOcrPanel, type ReadCard } from "./CardOcrPanel";
 
 function Harness({ initial, readCard }: { initial: CardFields; readCard: ReadCard }) {
   const [data, setData] = useState(initial);

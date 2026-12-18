@@ -1,0 +1,33 @@
+.attached-card-image {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.attached-card-image img {
+  flex: none;
+  width: 120px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.attached-card-image-body {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.attached-card-image-body .hint {
+  margin: 0;
+}
+
+.attached-card-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field > .attached-card-image {
+  margin-bottom: 0;
+}

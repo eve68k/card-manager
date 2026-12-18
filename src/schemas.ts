@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { CARD_IMAGE_DELETION, CARD_IMAGE_UNREADABLE_MESSAGE, cardImageSchema } from "./card-image";
+import {
+  CARD_IMAGE_DELETION,
+  CARD_IMAGE_UNREADABLE_MESSAGE,
+  cardImageSchema,
+} from "#features/card-image/server";
 import { SOCIAL_SERVICE_IDS } from "./social";
 
 export const contactInputSchema = z.object({

@@ -1,0 +1,10 @@
+.card-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-image-actions label.button[aria-busy="true"] {
+  opacity: 0.6;
+  pointer-events: none;
+}

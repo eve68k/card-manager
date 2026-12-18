@@ -6,16 +6,6 @@ export const SHARED_GROUPS: readonly string[] = ["ui", "forms", "db", "testing"]
 
 export const LEGACY_SOURCES: readonly string[] = [
   "src/avatar.ts",
-  "src/card-crop.ts",
-  "src/card-image.ts",
-  "src/card-ocr-client.ts",
-  "src/card-ocr-failure.ts",
-  "src/card-ocr.ts",
-  "src/card-photo.ts",
-  "src/components/AttachedCardImage.tsx",
-  "src/components/CardCropEditor.tsx",
-  "src/components/CardImageField.tsx",
-  "src/components/CardOcrPanel.tsx",
   "src/components/ContactFields.tsx",
   "src/components/ContactList.tsx",
   "src/components/SocialAvatar.tsx",

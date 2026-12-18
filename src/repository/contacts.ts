@@ -27,7 +27,7 @@ import {
   CARD_IMAGE_DELETION,
   cardImageUrl,
   newCardImageObjectKey,
-} from "../card-image";
+} from "#features/card-image/server";
 import type { ContactInput, ContactSearch, EditContactInput, NewContactInput } from "../schemas";
 import { normalizeSocialLink } from "../social";
 import { parseTags } from "../tags";

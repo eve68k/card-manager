@@ -1,8 +1,12 @@
 import { useRef, useState } from "react";
-import { readCardWithServer } from "../../src/card-ocr-client";
-import { cropCardPhoto, loadCardPhoto } from "../../src/card-photo";
-import { AttachedCardImage, useAttachedCardPhoto } from "../../src/components/AttachedCardImage";
-import { CardOcrPanel } from "../../src/components/CardOcrPanel";
+import {
+  AttachedCardImage,
+  CardOcrPanel,
+  cropCardPhoto,
+  loadCardPhoto,
+  readCardWithServer,
+  useAttachedCardPhoto,
+} from "#features/card-image";
 import {
   ContactFields,
   emptyContactForm,

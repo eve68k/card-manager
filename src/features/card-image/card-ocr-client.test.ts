@@ -1,7 +1,7 @@
 import "#shared/testing/dom.ts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { readCardWithServer, requestCardOcr } from "../src/card-ocr-client";
-import { CardOcrFailure, type CardOcrFailureKind } from "../src/card-ocr-failure";
+import { readCardWithServer, requestCardOcr } from "./card-ocr-client";
+import { CardOcrFailure, type CardOcrFailureKind } from "./card-ocr-failure";
 
 const image = "data:image/jpeg;base64,/9j/AA==";
 

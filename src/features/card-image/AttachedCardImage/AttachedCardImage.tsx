@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { scaleQuad, type Quad } from "../card-crop";
 import type { PreparedCard } from "../card-ocr-client";
-import { CardCropEditor, type CardFrame, type CropPhoto } from "./CardCropEditor";
+import { CardCropEditor, type CardFrame, type CropPhoto } from "../CardCropEditor/CardCropEditor";
+import "./AttachedCardImage.css";
 
 export type AttachedPhoto<P extends CropPhoto> = { photo: P; frame: CardFrame; quad: Quad | null };
 

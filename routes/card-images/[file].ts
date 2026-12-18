@@ -4,7 +4,7 @@ import {
   CARD_IMAGE_CACHE_CONTROL,
   CARD_IMAGE_CONTENT_TYPE,
   cardImageObjectKey,
-} from "../../src/card-image";
+} from "#features/card-image/server";
 
 export const GET = defineHandler(async (c) => {
   const key = cardImageObjectKey(c.req.param("file") ?? "");
