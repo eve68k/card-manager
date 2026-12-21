@@ -89,11 +89,14 @@ CLOUDFLARE_R2_BUCKET_NAME=<名刺の画像を置く R2 バケットの名前>
 CLOUDFLARE_CUSTOM_DOMAIN=<公開するドメイン。例: cards.example.com>
 CF_ACCESS_CLIENT_ID=<Service Token の Client ID>
 CF_ACCESS_CLIENT_SECRET=<Service Token の Client Secret>
+ACCESS_TEAM_DOMAIN=<Access のチームドメイン。例: https://your-team.cloudflareaccess.com>
+ACCESS_AUD=<Access アプリケーションの AUD タグ。複数あるならカンマ区切り>
 ```
 
 - アカウント ID は、ダッシュボードの **Workers & Pages** の **Account Details** にある
 - Worker とバケットの名前は、英小文字・数字・ハイフンで決める。まだ使っていない名前にする
 - 独自ドメインを使わないなら、`CLOUDFLARE_CUSTOM_DOMAIN` の行を消す
+- チームドメインは **Zero Trust** > **Settings** にある。AUD タグは、手順 2 の 1 で作られた Access アプリケーションの画面にある **Application Audience (AUD) Tag**。アプリは届いた Access のトークンをこの 2 つで検証し、合わなければ 401 を返す。Access が外れても名刺を見られないようにするため
 
 ### 4. 初回のデプロイをする
 

@@ -29,6 +29,8 @@ export function cardManagerConfig(env: DeployEnv) {
       compatibility_date: "2026-02-24",
       vars: {
         ...(env.CLOUDFLARE_ACCOUNT_ID ? { CLOUDFLARE_ACCOUNT_ID: env.CLOUDFLARE_ACCOUNT_ID } : {}),
+        ...(env.ACCESS_TEAM_DOMAIN ? { ACCESS_TEAM_DOMAIN: env.ACCESS_TEAM_DOMAIN } : {}),
+        ...(env.ACCESS_AUD ? { ACCESS_AUD: env.ACCESS_AUD } : {}),
         R2_WARN_RATIO: "0.8",
         R2_BLOCK_RATIO: "0.95",
       },

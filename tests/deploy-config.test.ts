@@ -13,6 +13,8 @@ const deployEnv = {
   CLOUDFLARE_KV_NAMESPACE_ID: "fedcba9876543210fedcba9876543210",
   CLOUDFLARE_R2_BUCKET_NAME: "example-card-images",
   CLOUDFLARE_CUSTOM_DOMAIN: "cards.example.com",
+  ACCESS_TEAM_DOMAIN: "https://example-team.cloudflareaccess.com",
+  ACCESS_AUD: "production-aud,preview-aud",
 };
 const cloudflare = cardManagerConfig(deployEnv).cloudflare ?? {};
 const local = cardManagerConfig({});
@@ -84,6 +86,44 @@ describe("Cloudflareへのデプロイ設定", () => {
     expect(local.cloudflare?.kv_namespaces?.[0]?.id).toBe("local");
     expect(local.cloudflare?.r2_buckets?.[0]?.bucket_name).toBe("default");
     expect(local.worker?.vars).not.toHaveProperty("CLOUDFLARE_ACCOUNT_ID");
+  });
+
+  it("Accessのチームドメインと、カンマ区切りのAUDを環境変数から受け取り、Workerに渡す", () => {
+    expect(cardManagerConfig(deployEnv).worker?.vars).toEqual(
+      expect.objectContaining({
+        ACCESS_TEAM_DOMAIN: deployEnv.ACCESS_TEAM_DOMAIN,
+        ACCESS_AUD: deployEnv.ACCESS_AUD,
+      }),
+    );
+  });
+
+  it("環境変数が無い手元のビルドでは、Accessの設定をWorkerに渡さない", () => {
+    expect(local.worker?.vars).not.toHaveProperty("ACCESS_TEAM_DOMAIN");
+    expect(local.worker?.vars).not.toHaveProperty("ACCESS_AUD");
+  });
+
+  it.each([["void-deploy.yml"], ["preview.yml"]])(
+    "%s は、AccessのチームドメインとAUDのSecretが無ければ最初のステップで止める",
+    (file) => {
+      const job = workflowJobs(file).deploy;
+      expect(job?.env).toEqual(
+        expect.objectContaining({
+          ACCESS_TEAM_DOMAIN: "${{ secrets.ACCESS_TEAM_DOMAIN }}",
+          ACCESS_AUD: "${{ secrets.ACCESS_AUD }}",
+        }),
+      );
+      const [guard] = job?.steps ?? [];
+      expect(guard?.run).toContain("ACCESS_TEAM_DOMAIN");
+      expect(guard?.run).toContain("ACCESS_AUD");
+    },
+  );
+
+  it("プレビューは、Better Authの秘密鍵をデプロイごとに作ってPreviewに渡す", () => {
+    const deploy = previewWorkflow.jobs.deploy.steps.find((step) =>
+      step.run?.includes("cf previews deploy"),
+    );
+    expect(deploy?.run).toContain("BETTER_AUTH_SECRET=");
+    expect(deploy?.run).toMatch(/cf previews deploy .*--secrets-file "\$secrets"/u);
   });
 
   it("void.config.ts・void.lock.json・ワークフローに、アカウントIDやリソースIDを直接書かない", () => {
