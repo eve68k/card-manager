@@ -62,10 +62,10 @@ export function useDraftForm<U extends ActionUrl & string>(
   const form = useForm<U>(url, defaults, {
     ...options,
     throwOnError: false,
-    onSuccess: async () => {
+    onSuccess: async (result?: unknown) => {
       removeDraft(key);
       setRestored(false);
-      await options?.onSuccess?.();
+      await (options?.onSuccess as ((result?: unknown) => unknown) | undefined)?.(result);
     },
   } as UseFormOptions<U>);
 
