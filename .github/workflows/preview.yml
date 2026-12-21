@@ -34,11 +34,13 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_WORKER_NAME: ${{ secrets.CLOUDFLARE_WORKER_NAME }}
+      ACCESS_TEAM_DOMAIN: ${{ secrets.ACCESS_TEAM_DOMAIN }}
+      ACCESS_AUD: ${{ secrets.ACCESS_AUD }}
     steps:
       - name: Fail when a required secret is not set
         run: |
           missing=""
-          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_WORKER_NAME; do
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_WORKER_NAME ACCESS_TEAM_DOMAIN ACCESS_AUD; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
@@ -103,9 +105,11 @@ jobs:
             echo "::error title=Preview の Base configuration に binding があります::ダッシュボードから消し、void.config.ts に書いてください: $bindings"
             exit 1
           fi
-      - name: Deploy Workers Preview
+      - name: Deploy Workers Preview with a fresh Better Auth secret, because preview sessions need not outlive a push
         run: |
-          preview="$(vp exec cf previews deploy --prebuilt --preview-name "$PREVIEW_NAME")"
+          secrets="$RUNNER_TEMP/preview-secrets.env"
+          printf 'BETTER_AUTH_SECRET=%s\n' "$(openssl rand -hex 32)" > "$secrets"
+          preview="$(vp exec cf previews deploy --prebuilt --preview-name "$PREVIEW_NAME" --secrets-file "$secrets")"
           echo "$preview"
           url="$(jq -er '.preview_urls[0]' <<< "$preview")"
           echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
