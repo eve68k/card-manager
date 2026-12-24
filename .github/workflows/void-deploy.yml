@@ -10,6 +10,14 @@ on:
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/workflows/pull-request-title.yml"
       - ".github/workflows/refresh-service-token.yml"
+      - ".github/workflows/preview.yml"
+      - ".github/workflows/preview-cleanup.yml"
+      - "**/*.test.ts"
+      - "**/*.test.tsx"
+      - "tests/**"
+      - "e2e/**"
+      - "playwright.config.ts"
+      - "lint/**"
 
 concurrency:
   group: void-cloudflare-deploy-${{ github.repository }}-${{ github.ref }}

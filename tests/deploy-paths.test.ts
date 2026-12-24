@@ -18,13 +18,17 @@ function skipsDeploy(file: string): boolean {
   return previewIgnore.some((pattern) => matchesGlob(file, pattern));
 }
 
+function skipsProductionDeploy(file: string): boolean {
+  return productionIgnore.some((pattern) => matchesGlob(file, pattern));
+}
+
 const trackedFiles = execFileSync("git", ["ls-files"], { encoding: "utf8" })
   .split("\n")
   .filter(Boolean);
 
 const APP_DIRECTORIES = ["src/", "pages/", "routes/", "middleware/", "crons/", "db/", "scripts/"];
 
-const BUILD_AND_DEPLOY_FILES = [
+const PRODUCTION_BUILD_AND_DEPLOY_FILES = [
   "env.ts",
   "void.config.ts",
   "void.lock.json",
@@ -34,15 +38,33 @@ const BUILD_AND_DEPLOY_FILES = [
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   ".node-version",
-  ".github/workflows/preview.yml",
   ".github/workflows/void-deploy.yml",
   ".github/workflows/ci.yml",
 ];
 
+const PREVIEW_BUILD_AND_DEPLOY_FILES = [
+  ...PRODUCTION_BUILD_AND_DEPLOY_FILES,
+  ".github/workflows/preview.yml",
+];
+
+const TEST_FILE = /\.test\.tsx?$/;
+
+const ONLY_PREVIEW_OR_TESTS_FILES = [
+  ".github/workflows/preview.yml",
+  ".github/workflows/preview-cleanup.yml",
+  "tests/deploy-paths.test.ts",
+  "src/features/contacts/tags.test.ts",
+  "src/features/contacts/ContactList/ContactList.test.tsx",
+  "e2e/contacts.e2e.ts",
+  "e2e/global-setup.ts",
+  "playwright.config.ts",
+  "lint/plugin.ts",
+];
+
 describe("アプリの動作に影響しない変更ではデプロイを省く", () => {
-  it("PRのプレビューと本番で、デプロイを省くパスを同じにする", () => {
+  it("本番は、PRのプレビューがデプロイを省くパスをすべて省く", () => {
     expect(previewIgnore.length).toBeGreaterThan(0);
-    expect(productionIgnore).toEqual(previewIgnore);
+    expect(productionIgnore).toEqual(expect.arrayContaining(previewIgnore));
   });
 
   it.each([
@@ -57,19 +79,47 @@ describe("アプリの動作に影響しない変更ではデプロイを省く"
     ".github/workflows/refresh-service-token.yml",
   ])("%s だけの変更ではデプロイしない", (file) => {
     expect(skipsDeploy(file)).toBe(true);
+    expect(skipsProductionDeploy(file)).toBe(true);
   });
 
-  it("アプリのコード・マイグレーション・デプロイ用スクリプトの変更ではデプロイする", () => {
-    const appFiles = trackedFiles.filter((file) =>
-      APP_DIRECTORIES.some((directory) => file.startsWith(directory)),
+  it.each(ONLY_PREVIEW_OR_TESTS_FILES)(
+    "プレビューの仕組み・テスト・lint だけの %s の変更では本番にデプロイしない",
+    (file) => {
+      expect(skipsProductionDeploy(file)).toBe(true);
+    },
+  );
+
+  it("tests/ と e2e/ のファイルと、アプリの隣に置いたテストは、すべて本番のデプロイを省く", () => {
+    const testFiles = trackedFiles.filter(
+      (file) => file.startsWith("tests/") || file.startsWith("e2e/") || TEST_FILE.test(file),
+    );
+    expect(testFiles.length).toBeGreaterThan(0);
+    expect(testFiles.filter((file) => !skipsProductionDeploy(file))).toEqual([]);
+  });
+
+  it("アプリのコード・マイグレーション・デプロイ用スクリプトの変更では、プレビューも本番もデプロイする", () => {
+    const appFiles = trackedFiles.filter(
+      (file) =>
+        APP_DIRECTORIES.some((directory) => file.startsWith(directory)) && !TEST_FILE.test(file),
     );
     expect(appFiles.length).toBeGreaterThan(0);
     expect(appFiles.filter(skipsDeploy)).toEqual([]);
+    expect(appFiles.filter(skipsProductionDeploy)).toEqual([]);
   });
 
-  it.each(BUILD_AND_DEPLOY_FILES)("ビルドとデプロイが読む %s の変更ではデプロイする", (file) => {
-    expect(skipsDeploy(file)).toBe(false);
-  });
+  it.each(PREVIEW_BUILD_AND_DEPLOY_FILES)(
+    "プレビューのビルドとデプロイが読む %s の変更ではプレビューをデプロイする",
+    (file) => {
+      expect(skipsDeploy(file)).toBe(false);
+    },
+  );
+
+  it.each(PRODUCTION_BUILD_AND_DEPLOY_FILES)(
+    "本番のビルドとデプロイが読む %s の変更では本番にデプロイする",
+    (file) => {
+      expect(skipsProductionDeploy(file)).toBe(false);
+    },
+  );
 
   it("必須チェックのCIはパスで絞らず、ドキュメントだけのPRもマージできるようにする", () => {
     const ci = workflow("ci.yml").on;
