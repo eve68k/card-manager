@@ -30,7 +30,15 @@ const cleanupWorkflow = parse(readFileSync(".github/workflows/preview-cleanup.ym
   jobs: { cleanup: Job & { if: string } };
 };
 
-type Step = { name?: string; id?: string; if?: string; run?: string; env?: Record<string, string> };
+type Step = {
+  name?: string;
+  id?: string;
+  if?: string;
+  run?: string;
+  uses?: string;
+  with?: Record<string, string>;
+  env?: Record<string, string>;
+};
 type Job = { env?: Record<string, string>; steps: Step[] };
 
 function workflowJobs(file: string): Record<string, Job> {
@@ -313,6 +321,15 @@ describe("Cloudflareへのデプロイ設定", () => {
       expect(step.if).toContain("!cancelled()");
       expect(step.if).toContain(`steps.${deletePreview?.id}.outcome != 'skipped'`);
     }
+  });
+
+  it("PRを閉じたときの片付けは、マージrefが無くても残っているベースブランチのコードで実行し、手動実行では選んだブランチのコードを使う", () => {
+    const checkout = cleanupWorkflow.jobs.cleanup.steps.find((step) =>
+      step.uses?.startsWith("actions/checkout@"),
+    );
+    expect(checkout?.with?.ref).toBe(
+      "${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref || '' }}",
+    );
   });
 
   it("後片付けに失敗したPRのリソースを、PR番号を指定して手で消せる", () => {

@@ -54,6 +54,8 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref || '' }}
       - uses: voidzero-dev/setup-vp@v1.22.0
         with:
           run-install: false
