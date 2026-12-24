@@ -173,3 +173,76 @@ gh secret set --env-file ../deploy.env --repo <GitHub のユーザー名>/<リ�
 - ここまで使ったターミナルを閉じる。設定が残ったまま `vp build` を実行すると、`void.lock.json` に自分の ID が入る
 
 このあとは、Fork したリポジトリの中で PR を作るとプレビューの URL が PR にコメントされ、`main` にマージすると本番にデプロイされる。文書だけの変更ではデプロイしない。Secrets が足りないときは、ワークフローが最初のステップで足りない名前を示して失敗する。
+
+## デプロイした版を前の版に戻す
+
+本番にデプロイした版に問題があったときに、コードと D1 を前の版に戻す手順。コードは Worker の版を切り替えて戻し、D1 は Time Travel で戻す。D1 のマイグレーションは、コードを戻しても戻らない。
+
+### 1. 準備する
+
+Actions タブで **Deploy to Cloudflare** が実行中なら、終わるまで待つ。
+
+手順 7 で安全な場所に移した `deploy.env` を、clone したディレクトリの 1 つ上に置き直して読み込む。このあとのコマンドは、最後まで同じターミナルで実行する。`deploy.env` を消していたら、`CLOUDFLARE_ACCOUNT_ID`・`CLOUDFLARE_WORKER_NAME`・`CLOUDFLARE_D1_DATABASE_ID` の 3 行だけを書いて作り直し、`vp exec cf auth login` でログインする。D1 の ID は、ダッシュボードの D1 の一覧で `card-manager-db` を開くと表示される。
+
+```sh
+set -a; . ../deploy.env; set +a
+```
+
+初回のデプロイをしたディレクトリでなければ、デプロイ先を Cloudflare に設定する。
+
+```sh
+vp exec void connect --platform cloudflare
+```
+
+### 2. 版を確かめる
+
+```sh
+vp exec void project status
+```
+
+Worker の版の一覧と、いま動いている版、記録されているマイグレーションの数が表示される。戻したい版の ID を控える。
+
+### 3. コードを戻す
+
+```sh
+vp exec void project rollback <版の ID> --platform cloudflare
+```
+
+版の ID は、ほかと区別できる長さの先頭部分でもよい。省略すると、一覧から選べる。選んだ版が 100% の通信を受けるようになり、ルートや独自ドメインなどのトリガーも、その版のときの設定に戻る。戻す版の適用済みマイグレーションが今より少ないときは、差分が表示され、続けるかを聞かれる。
+
+### 4. D1 を戻す
+
+問題の版がマイグレーションを適用していて、前の版のコードが新しいスキーマで動かないときだけ行う。
+
+Actions タブで問題の版をデプロイした **Deploy to Cloudflare** の実行を開き、**Deploy** ステップのログで `Saved a D1 restore point` の行を探す。マイグレーションを適用する前の復元ポイント (bookmark) と、戻すためのコマンドが表示されている。
+
+```sh
+vp exec void db restore --bookmark <bookmark> --platform cloudflare
+```
+
+復元ポイントが見つからないときは、戻したい時刻を、タイムゾーン付きで指定する。
+
+```sh
+vp exec void db restore --timestamp 2026-10-16T09:30:00Z --platform cloudflare
+```
+
+> [!WARNING]
+> 指定した時点より後に書き込んだデータ (登録・編集した名刺など) は、すべて消える。戻せるのは、Workers Free では 7 日前まで、Workers Paid では 30 日前まで。それより前のマイグレーションは、打ち消すマイグレーションを新しく作って戻す。
+
+戻したあとに、取り消すためのコマンドが表示されるので控えておく。マイグレーションの記録も戻るので、次のデプロイでは、まだ適用していないマイグレーションがもう一度適用される。
+
+### 5. `main` を直す
+
+`main` に次の変更が入ると、その時点の `main` の内容でデプロイし直される。問題の変更を `git revert` で取り消すか、直す PR を作ってマージする。D1 を戻したときは、失敗したマイグレーションを直すか消してからマージする。
+
+終わったら `git restore void.lock.json` で自分の ID を消し、ターミナルを閉じる。
+
+### 100% と 0% の 2 つの版が残ったとき
+
+デプロイ (Actions では **Deploy** ステップのログ) が、100% と 0% の 2 つの版があると言って失敗することがある。動いている版 (100%) がすべての通信を受けているので、アプリは使える。使われていない 0% の版を片付けてから、やり直す。
+
+1. 実行中のデプロイがあれば終わるまで待ち、新しいデプロイをしない。ダッシュボードで、エラーに表示されたアカウントと Worker を選び、**Deployments** を開く
+2. **Active Deployment** に、エラーに表示されたのと同じ版と割合が出ていることを確かめる。0% の版が、バージョンのオーバーライドも含めて使われていないときだけ進む
+3. 動いている版で **Rollback** を選ぶ ([Cloudflare の文書](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/#rolling-back-from-a-split-deployment))
+
+**Active Deployment** に動いている版だけが出るようになってから、やり直す。まだ 2 つの版があると言われたら、少し待ってからやり直す。シークレットを変えた後だと、Cloudflare が Rollback を受け付けないことがある (エラー `10220`)。
