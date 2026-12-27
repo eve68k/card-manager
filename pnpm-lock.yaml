@@ -13,7 +13,7 @@ importers:
     dependencies:
       hono:
         specifier: ^4.11.9
-        version: 4.13.27
+        version: 4.13.28
       react:
         specifier: ^19.2.4
         version: 19.3.1
@@ -2313,8 +2313,8 @@ packages:
     resolution: {integrity: sha512-CsNUt5x9LUdx6hnk/E2SZLsDyvfqANZSUq4+D3D8RzDJ2M+HDTIkF60ibS1vHaK55vzgiZw1bEPFG9yH7l33wA==}
     engines: {node: '>=12'}
 
-  hono@4.13.27:
-    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   iconv-lite@0.7.3:
@@ -4418,7 +4418,7 @@ snapshots:
 
   has-flag@5.0.1: {}
 
-  hono@4.13.27: {}
+  hono@4.13.28: {}
 
   iconv-lite@0.7.3:
     dependencies:
@@ -5008,7 +5008,7 @@ snapshots:
       esbuild: 0.28.2
       get-tsconfig: 4.14.3
       gray-matter: 4.0.3
-      hono: 4.13.27
+      hono: 4.13.28
       ignore: 7.0.18
       jiti: 2.7.0
       jose: 6.3.1
