@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install pnpm, Node and Vite+ pinned in package.json and .node-version
-        uses: voidzero-dev/setup-vp@v1.22.0
+        uses: voidzero-dev/setup-vp@v1.22.1
         with:
           run-install: false
       - run: vp install --frozen-lockfile

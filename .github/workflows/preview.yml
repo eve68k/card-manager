@@ -48,7 +48,7 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.22.0
+      - uses: voidzero-dev/setup-vp@v1.22.1
         with:
           run-install: false
       - run: vp install --frozen-lockfile
