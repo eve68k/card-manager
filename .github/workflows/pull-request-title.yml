@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install Node pinned in .node-version
-        uses: voidzero-dev/setup-vp@v1.22.0
+        uses: voidzero-dev/setup-vp@v1.22.1
         with:
           run-install: false
       - name: Check the title that becomes the squash merge commit message

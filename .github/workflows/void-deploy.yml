@@ -61,7 +61,7 @@ jobs:
         if: env.CLOUDFLARE_CUSTOM_DOMAIN == ''
         run: echo "::warning title=CLOUDFLARE_CUSTOM_DOMAIN が未設定です::独自ドメインを使わず workers.dev で公開します。Cloudflare Access で workers.dev を保護してください"
       - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.22.0
+      - uses: voidzero-dev/setup-vp@v1.22.1
         with:
           run-install: false
       - run: vp install --frozen-lockfile

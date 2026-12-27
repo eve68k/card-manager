@@ -33,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Node pinned in .node-version
-        uses: voidzero-dev/setup-vp@v1.22.0
+        uses: voidzero-dev/setup-vp@v1.22.1
         with:
           run-install: false
       - name: Extend the CI service token expiry without changing its client ID or secret
@@ -63,7 +63,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Node pinned in .node-version
-        uses: voidzero-dev/setup-vp@v1.22.0
+        uses: voidzero-dev/setup-vp@v1.22.1
         with:
           run-install: false
       - name: Fail when the deploy API token expires within 30 days
