@@ -8,6 +8,10 @@
 
 そこで、名刺やSNSアカウントをイベントや特徴と紐づけて管理することで、どういう人だったかを思い出せるようにする
 
+## デモ
+
+https://eve68k.github.io/card-manager/ で、登録もデプロイもせずに試せる。データは架空のもので、登録した内容は開いているブラウザの中にだけ保存される。名刺の文字の読み取りは、どの写真でも見本の結果を返す。
+
 ## 動作環境
 
 スマートフォンでの利用を前提とした画面設計とする
@@ -39,6 +43,7 @@ vp dev
 | `vp run verify`            | lint・型・テスト・マイグレーションを検査する     |
 | `vp run e2e`               | 人物とイベントの登録・検索・編集をブラウザで試す |
 | `vp build`                 | ビルドする                                       |
+| `vp run demo:dev`          | デモサイトの開発サーバーを起動する               |
 | `vp exec void db generate` | `db/schema.ts` の変更からマイグレーションを作る  |
 
 `vp run e2e` は `db/seed.ts` のデータを入れた dev サーバーを一時ディレクトリで起動するので、手元のデータベースは書き換えない。初回は `vp exec playwright install chromium` でブラウザを入れる。
@@ -173,6 +178,12 @@ gh secret set --env-file ../deploy.env --repo <GitHub のユーザー名>/<リ�
 - ここまで使ったターミナルを閉じる。設定が残ったまま `vp build` を実行すると、`void.lock.json` に自分の ID が入る
 
 このあとは、Fork したリポジトリの中で PR を作るとプレビューの URL が PR にコメントされ、`main` にマージすると本番にデプロイされる。文書だけの変更ではデプロイしない。Secrets が足りないときは、ワークフローが最初のステップで足りない名前を示して失敗する。
+
+## デモサイトを公開する
+
+デモサイトは、このアプリの画面・サーバーの処理・マイグレーションを、そのままブラウザの中で動かす静的サイト。Cloudflare は使わない。アプリは DB・画像の保存・KV を `#backend/*` から import し、`package.json` の `imports` が、本番では `src/shared/backend/` に、デモでは `demo/backend/` につなぐ。デモでは D1 の代わりに [sql.js](https://sql.js.org/) を、R2 の代わりに IndexedDB を使う。
+
+GitHub のリポジトリの **Settings** > **Pages** で **Source** を **GitHub Actions** にし、**Actions** タブの **Demo site** で **Run workflow** を選ぶ。そのあとは、`main` に変更が入るたびに公開し直す。Pages を有効にしていないリポジトリでは、ワークフローは何もしない。
 
 ## デプロイした版を前の版に戻す
 

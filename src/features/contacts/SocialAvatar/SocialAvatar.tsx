@@ -1,12 +1,12 @@
 import "./SocialAvatar.css";
 import { useState } from "react";
-import { routeUrl } from "void/routes";
+import { serverFetchedAvatarUrl } from "#backend/avatar-url";
 import { isServerFetchedAvatarService, unavatarUrl } from "../avatar";
 
 function avatarSrc(service: string, handle: string): string | null {
   if (handle === "") return null;
   if (isServerFetchedAvatarService(service)) {
-    return routeUrl("/avatars/[service]/[handle]", { params: { service, handle } });
+    return serverFetchedAvatarUrl(service, handle);
   }
   return unavatarUrl(service, handle);
 }

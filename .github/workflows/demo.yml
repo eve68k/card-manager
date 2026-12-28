@@ -1,0 +1,44 @@
+name: Demo site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: demo-site
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to GitHub Pages when Pages is enabled
+    if: github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - name: Read the path that GitHub Pages serves this repository from
+        id: pages
+        uses: actions/configure-pages@v6
+      - name: Build
+        env:
+          DEMO_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: vp run demo:build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: demo/dist
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

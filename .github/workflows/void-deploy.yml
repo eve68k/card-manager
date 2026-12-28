@@ -10,6 +10,8 @@ on:
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/workflows/pull-request-title.yml"
       - ".github/workflows/refresh-service-token.yml"
+      - ".github/workflows/demo.yml"
+      - "demo/**"
       - ".github/workflows/preview.yml"
       - ".github/workflows/preview-cleanup.yml"
       - "**/*.test.ts"

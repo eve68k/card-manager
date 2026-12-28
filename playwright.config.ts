@@ -11,9 +11,20 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: {
-    baseURL: process.env.E2E_BASE_URL,
     viewport: PHONE_VIEWPORT,
     locale: "ja-JP",
     trace: "retain-on-failure",
   },
+  projects: [
+    {
+      name: "app",
+      testIgnore: "**/demo.e2e.ts",
+      use: { baseURL: process.env.E2E_BASE_URL },
+    },
+    {
+      name: "demo",
+      testIgnore: "**/access.e2e.ts",
+      use: { baseURL: process.env.E2E_DEMO_URL },
+    },
+  ],
 });

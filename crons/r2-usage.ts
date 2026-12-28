@@ -1,6 +1,6 @@
 import { defineScheduled } from "void";
 import { env } from "void/env";
-import { kv } from "void/kv";
+import { kv } from "#backend/kv";
 import {
   R2_USAGE_KV_KEY,
   recordR2Usage,

@@ -76,7 +76,7 @@ describe("structureProblems", () => {
 
   it("src/shared の決まった分類以外のディレクトリを指摘する", () => {
     expect(structureProblems(["src/shared/hooks/useFoo.ts"])).toEqual([
-      expect.stringContaining("ui, forms, db, testing のどれか"),
+      expect.stringContaining("ui, forms, db, backend, testing のどれか"),
     ]);
   });
 

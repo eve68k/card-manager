@@ -10,6 +10,8 @@ on:
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/workflows/pull-request-title.yml"
       - ".github/workflows/refresh-service-token.yml"
+      - ".github/workflows/demo.yml"
+      - "demo/**"
 
 concurrency:
   group: preview-${{ github.event.pull_request.number }}
