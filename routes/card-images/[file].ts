@@ -1,5 +1,5 @@
 import { defineHandler } from "void";
-import { storage } from "void/storage";
+import { storage } from "#backend/storage";
 import {
   CARD_IMAGE_CACHE_CONTROL,
   CARD_IMAGE_CONTENT_TYPE,

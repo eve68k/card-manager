@@ -19,6 +19,23 @@ export default defineConfig({
       "no-alert": "error",
       "import/no-cycle": "error",
     },
+    overrides: [
+      {
+        files: ["src/**", "pages/**", "routes/**", "middleware/**", "crons/**"],
+        excludeFiles: ["src/shared/backend/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              paths: ["db", "storage", "kv"].map((name) => ({
+                name: `void/${name}`,
+                message: `デモサイトで差し替えられるように、#backend/${name} から import してください。`,
+              })),
+            },
+          ],
+        },
+      },
+    ],
   },
   fmt: {
     ignorePatterns: REGENERATED_BY_VOID_AND_DRIZZLE,

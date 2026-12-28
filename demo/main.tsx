@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
-import { openBindings } from "./bindings/index.ts";
+import { browserFiles } from "./backend/browser-files.ts";
+import { openDatabase } from "./backend/db.ts";
 import { DemoApp } from "./DemoApp/DemoApp.tsx";
 import { createNavigator } from "./navigator.ts";
 import { seedDemo } from "./seed.ts";
@@ -17,9 +18,9 @@ function answerApiRequestsInBrowser(server: DemoServer) {
 }
 
 async function start(container: HTMLElement) {
-  const bindings = await openBindings();
-  if (bindings.needsSeed) await seedDemo(bindings);
-  const server = createDemoServer(bindings);
+  const { needsSeed } = await openDatabase();
+  if (needsSeed) await seedDemo();
+  const server = createDemoServer();
   answerApiRequestsInBrowser(server);
 
   const navigator = createNavigator(server);
@@ -27,7 +28,7 @@ async function start(container: HTMLElement) {
   await navigator.start();
 
   const resetData = async () => {
-    await bindings.clear();
+    await (await browserFiles()).clear();
     sessionStorage.clear();
     location.assign(import.meta.env.BASE_URL);
   };

@@ -12,9 +12,6 @@ function unusedStorage(): R2UsageSnapshot {
   };
 }
 
-export function kvReportingUnusedStorage(): KVNamespace {
-  const namespace = {
-    get: async (key: string) => (key === R2_USAGE_KV_KEY ? JSON.stringify(unusedStorage()) : null),
-  };
-  return namespace as unknown as KVNamespace;
-}
+export const kv = {
+  get: async (key: string) => (key === R2_USAGE_KV_KEY ? unusedStorage() : null),
+};

@@ -2,7 +2,7 @@ import { basename, dirname, posix } from "node:path";
 
 export const FEATURES: readonly string[] = ["contacts", "events", "card-image", "storage-usage"];
 
-export const SHARED_GROUPS: readonly string[] = ["ui", "forms", "db", "testing"];
+export const SHARED_GROUPS: readonly string[] = ["ui", "forms", "db", "backend", "testing"];
 
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;

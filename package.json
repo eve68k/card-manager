@@ -6,6 +6,10 @@
     "*.css"
   ],
   "imports": {
+    "#backend/*": {
+      "demo": "./demo/backend/*.ts",
+      "default": "./src/shared/backend/*.ts"
+    },
     "#features/*/server": "./src/features/*/server.ts",
     "#features/*": "./src/features/*/index.ts",
     "#shared/*": "./src/shared/*"

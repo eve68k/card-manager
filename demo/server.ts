@@ -1,7 +1,6 @@
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { withRuntimeEnv } from "void/_env";
-import type { Bindings } from "./bindings/index.ts";
+import { saveDatabase } from "./backend/db.ts";
 import { pageRoutes } from "./page-files.ts";
 import { readSampleCard } from "./sample-card-reading.ts";
 import shareUsageNotices from "../middleware/01.r2-usage.ts";
@@ -62,7 +61,7 @@ function actionHandler(server: PageServer): Handler {
   };
 }
 
-export function createDemoServer(bindings: Bindings) {
+export function createDemoServer() {
   const app = new Hono();
   app.use(shareUsageNotices as never);
   app.get("/card-images/:file", getCardImage as never);
@@ -80,8 +79,8 @@ export function createDemoServer(bindings: Bindings) {
   });
 
   return async function handle(request: Request): Promise<Response> {
-    const response = await withRuntimeEnv(bindings.env, async () => app.fetch(request));
-    if (request.method !== "GET") await bindings.save();
+    const response = await app.fetch(request);
+    if (request.method !== "GET") await saveDatabase();
     return response;
   };
 }

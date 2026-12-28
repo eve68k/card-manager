@@ -1,4 +1,4 @@
-import { type BatchItem, db, sql, type SQL, type SQLWrapper } from "void/db";
+import { type BatchItem, db, sql, type SQL, type SQLWrapper } from "#backend/db";
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);

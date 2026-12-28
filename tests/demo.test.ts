@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import initSqlJs from "sql.js";
 import { describe, expect, it } from "vite-plus/test";
 import { appPath, publicPath } from "../demo/base-path.ts";
-import { browserD1 } from "../demo/bindings/d1.ts";
+import { browserD1 } from "../demo/backend/d1.ts";
 import { pageRoutes } from "../demo/page-files.ts";
 import { demoBase } from "../demo/vite.config.ts";
 

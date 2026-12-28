@@ -20,8 +20,8 @@ import {
   or,
   sql,
   type SQL,
-} from "void/db";
-import { storage } from "void/storage";
+} from "#backend/db";
+import { storage } from "#backend/storage";
 import {
   CARD_IMAGE_CONTENT_TYPE,
   CARD_IMAGE_DELETION,

@@ -1,5 +1,5 @@
 import { HTTPException } from "hono/http-exception";
-import { kv } from "void/kv";
+import { kv } from "#backend/kv";
 import {
   R2_UPLOADS_BLOCKED_MESSAGE,
   R2_USAGE_KV_KEY,

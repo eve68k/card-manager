@@ -1,10 +1,9 @@
 import * as schema from "@schema";
-import { db } from "void/db";
-import { withRuntimeEnv } from "void/_env";
+import { db } from "#backend/db";
 import { createContact } from "#features/contacts/server";
 import { createEvent } from "#features/events/server";
 import seedForDevelopment from "../db/seed.ts";
-import type { Bindings } from "./bindings/index.ts";
+import { saveDatabase } from "./backend/db.ts";
 import { drawCardPicture } from "./card-picture.ts";
 
 async function addPeopleForDemo() {
@@ -55,10 +54,8 @@ async function addPeopleForDemo() {
   }
 }
 
-export async function seedDemo(bindings: Bindings) {
-  await withRuntimeEnv(bindings.env, async () => {
-    await seedForDevelopment({ db, schema } as never);
-    await addPeopleForDemo();
-  });
-  await bindings.save();
+export async function seedDemo() {
+  await seedForDevelopment({ db, schema } as never);
+  await addPeopleForDemo();
+  await saveDatabase();
 }

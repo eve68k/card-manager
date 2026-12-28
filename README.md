@@ -181,7 +181,7 @@ gh secret set --env-file ../deploy.env --repo <GitHub のユーザー名>/<リ�
 
 ## デモサイトを公開する
 
-デモサイトは、このアプリの画面・サーバーの処理・マイグレーションを、そのままブラウザの中で動かす静的サイト。Cloudflare は使わない。`demo/` が、D1 を [sql.js](https://sql.js.org/) に、R2 を IndexedDB に置き換える。
+デモサイトは、このアプリの画面・サーバーの処理・マイグレーションを、そのままブラウザの中で動かす静的サイト。Cloudflare は使わない。アプリは DB・画像の保存・KV を `#backend/*` から import し、`package.json` の `imports` が、本番では `src/shared/backend/` に、デモでは `demo/backend/` につなぐ。デモでは D1 の代わりに [sql.js](https://sql.js.org/) を、R2 の代わりに IndexedDB を使う。
 
 GitHub のリポジトリの **Settings** > **Pages** で **Source** を **GitHub Actions** にし、**Actions** タブの **Demo site** で **Run workflow** を選ぶ。そのあとは、`main` に変更が入るたびに公開し直す。Pages を有効にしていないリポジトリでは、ワークフローは何もしない。
 

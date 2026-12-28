@@ -25,7 +25,7 @@ function filesInMemory(): BrowserFiles {
   };
 }
 
-export async function openBrowserFiles(): Promise<BrowserFiles> {
+async function openBrowserFiles(): Promise<BrowserFiles> {
   let database: IDBDatabase;
   try {
     const request = indexedDB.open(DATABASE_NAME, 1);
@@ -43,4 +43,11 @@ export async function openBrowserFiles(): Promise<BrowserFiles> {
     delete: async (name) => void (await settled(store("readwrite").delete(name))),
     clear: async () => void (await settled(store("readwrite").clear())),
   };
+}
+
+let opened: Promise<BrowserFiles> | undefined;
+
+export function browserFiles(): Promise<BrowserFiles> {
+  opened ??= openBrowserFiles();
+  return opened;
 }

@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig, type Plugin } from "vite-plus";
+import { defaultClientConditions, defineConfig, type Plugin } from "vite-plus";
 
 const DEFAULT_REPOSITORY = "eve68k/card-manager";
 
@@ -16,7 +16,6 @@ export function demoBase(basePath: string | undefined): string {
 
 const REPLACED_MODULES: Record<string, string> = {
   "@void/react": local("./shims/void-react.tsx"),
-  "void/routes": local("./shims/void-routes.ts"),
   "node:async_hooks": local("./shims/async-hooks.ts"),
   "cloudflare:workers": local("./shims/cloudflare-workers.ts"),
   "@schema": local("../db/schema.ts"),
@@ -57,6 +56,7 @@ export default defineConfig({
     ),
   },
   plugins: [replaceServerOnlyModules(), serveAppForUnknownPathsOnGitHubPages()],
+  resolve: { conditions: ["demo", ...defaultClientConditions] },
   cacheDir: "../node_modules/.vite-demo",
   optimizeDeps: {
     exclude: ["void", "@void/react"],
