@@ -77,6 +77,8 @@ describe("アプリの動作に影響しない変更ではデプロイを省く"
     ".github/ISSUE_TEMPLATE/bug.yml",
     ".github/workflows/pull-request-title.yml",
     ".github/workflows/refresh-service-token.yml",
+    ".github/workflows/demo.yml",
+    "demo/server.ts",
   ])("%s だけの変更ではデプロイしない", (file) => {
     expect(skipsDeploy(file)).toBe(true);
     expect(skipsProductionDeploy(file)).toBe(true);
